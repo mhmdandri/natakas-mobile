@@ -1,56 +1,23 @@
-# Welcome to your Expo app 👋
+﻿# Natakas untuk Android dan iOS
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplikasi Expo SDK 58 ini mengakses API Go secara langsung. Antarmuka memakai React Native. Widget Cloudflare Turnstile memakai halaman Next.js di dalam WebView. Login Google membuka browser sistem.
 
-## Get started
+## Pengembangan
 
-1. Install dependencies
+1. Jalankan backend Go dan database sesuai petunjuk di folder backend. Pastikan API dapat dijangkau dari perangkat. Port bawaan pengembangan adalah 8080.
+2. Dari folder mobile, jalankan `npm ci` bila dependensi belum terpasang. Salin `.env.example` ke `.env.local` dan ganti alamat dengan host yang dapat dijangkau ponsel. Jika URL API kosong, aplikasi pengembangan mencoba host Metro pada port 8080. Di emulator Android, alamat komputer biasanya `10.0.2.2`. Gunakan HTTPS untuk data nyata dan build rilis.
+3. Jalankan `npx expo start --clear` dan buka di perangkat. Untuk login Google, gunakan build native dengan skema natakas yang didaftarkan oleh app.json. Expo Go tidak menyediakan skema khusus proyek ini.
+4. Uji dengan akun percobaan. Buat akun tunai, tambah kategori, catat pemasukan dan pengeluaran, cek saldo dan laporan, lalu coba transfer antar dua akun. Cek undangan dengan dua pengguna berbeda. Coba juga tutup dan buka aplikasi untuk memastikan cookie sesi tersimpan.
 
-   ```bash
-   npm install
-   ```
+## Verifikasi dan login
 
-2. Start the app
+- Jika backend memiliki TURNSTILE_SECRET_KEY, isi TURNSTILE_HOSTNAMES dengan nama host frontend yang terdaftar. Isi NEXT_PUBLIC_TURNSTILE_SITE_KEY pada frontend dengan kunci publik pasangan tersebut. Jalankan ulang atau build ulang frontend dan arahkan EXPO_PUBLIC_TURNSTILE_URL ke halaman /mobile-verification di host itu. Jangan memasukkan kunci rahasia ke variabel EXPO_PUBLIC.
+- Daftarkan URL HTTPS backend yang sama persis dengan GOOGLE_REDIRECT_URL di Google OAuth. Jalurnya /api/v1/auth/google/callback. localhost di ponsel menunjuk ponsel sendiri. Cookie backend harus sesuai domain API dan HTTPS.
+- GET /api/v1/auth/google/mobile membuka Google. Callback mengembalikan tiket melalui natakas://oauth. Aplikasi menukarkan tiket dengan POST pada rute mobile menggunakan verifier yang disimpan di memori selama login. Tiket berlaku satu menit, satu kali pakai. Callback dan penukaran harus mencapai proses Go yang sama karena penyimpanan tiket masih di memori. Untuk beberapa replika gunakan penyimpanan bersama dengan pengambilan atomik.
+- Token akses berada di memori. Cookie refresh dikelola klien HTTP native. Verifikasi email dan reset kata sandi menerima token atau tautan yang ditempel dari email.
 
-   ```bash
-   npx expo start
-   ```
+## Cakupan
 
-In the output, you'll find options to open the app in a
+Pengaturan tema, tampilan saldo dan mata uang akun baru berlaku di aplikasi. Preferensi bahasa, notifikasi dan profil publik tersimpan per pengguna di perangkat. Teks aplikasi masih bahasa Indonesia. API belum menyediakan sinkronisasi preferensi maupun registrasi push perangkat. Notifikasi dalam aplikasi dibaca dari API. Data keuangan membutuhkan koneksi jaringan.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Jalankan `npx @expo/agent-cli typecheck`, `npx @expo/agent-cli lint`, dan `npx @expo/agent-cli smoke --android` untuk pemeriksaan. Uji emulator Android memerlukan Android SDK Platform Tools dan adb. Ekspor bundle Metro tidak menghasilkan APK atau IPA.
