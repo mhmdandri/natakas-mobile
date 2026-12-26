@@ -310,7 +310,7 @@ export default function ReportsScreen() {
               <View className="flex-row gap-1.5 rounded-xl border border-border bg-muted/50 p-1">
                 <Pressable
                   onPress={() => setActiveScope("personal")}
-                  className={`flex-1 flex-row items-center justify-center gap-2 rounded-lg py-2 ${
+                  className={`will-change-variable flex-1 flex-row items-center justify-center gap-2 rounded-lg py-2 ${
                     effectiveScope === "personal" ? "bg-background shadow-sm" : ""
                   }`}
                 >
@@ -330,7 +330,7 @@ export default function ReportsScreen() {
                 </Pressable>
                 <Pressable
                   onPress={() => setActiveScope("group")}
-                  className={`flex-1 flex-row items-center justify-center gap-2 rounded-lg py-2 ${
+                  className={`will-change-variable flex-1 flex-row items-center justify-center gap-2 rounded-lg py-2 ${
                     effectiveScope === "group" ? "bg-background shadow-sm" : ""
                   }`}
                 >

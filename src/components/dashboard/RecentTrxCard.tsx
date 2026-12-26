@@ -36,7 +36,7 @@ export function RecentTransactionsCard({
       </View>
 
       {isLoading ? (
-        <View className="gap-2.5">
+        <View key="loading-trx" className="gap-2.5">
           {[0, 1, 2, 3].map((idx) => (
             <View
               key={idx}
@@ -54,7 +54,10 @@ export function RecentTransactionsCard({
           ))}
         </View>
       ) : transactions.length === 0 ? (
-        <View className="items-center justify-center rounded-lg border border-dashed border-border py-10 px-4">
+        <View
+          key="empty-trx"
+          className="items-center justify-center rounded-lg border border-dashed border-border py-10 px-4"
+        >
           <ReceiptText
             size={36}
             color={isDark ? "#71717a" : "#a1a1aa"}
@@ -69,7 +72,7 @@ export function RecentTransactionsCard({
           </Text>
         </View>
       ) : (
-        <View className="gap-2.5">
+        <View key="list-trx" className="gap-2.5">
           {transactions.map((transaction) => {
             const accountName = transaction.transaction_lines?.[0]?.account_name;
             const categoryName = transaction.category?.name || "Tanpa Kategori";

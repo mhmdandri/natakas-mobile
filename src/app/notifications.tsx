@@ -149,7 +149,7 @@ export default function NotificationsScreen() {
                 setFilter("all");
                 setPage(1);
               }}
-              className={`rounded-md px-3.5 py-1.5 ${
+              className={`will-change-variable rounded-md px-3.5 py-1.5 ${
                 filter === "all" ? "bg-card shadow-sm" : ""
               }`}
             >
@@ -167,7 +167,7 @@ export default function NotificationsScreen() {
                 setFilter("unread");
                 setPage(1);
               }}
-              className={`flex-row items-center gap-1.5 rounded-md px-3.5 py-1.5 ${
+              className={`will-change-variable flex-row items-center gap-1.5 rounded-md px-3.5 py-1.5 ${
                 filter === "unread" ? "bg-card shadow-sm" : ""
               }`}
             >
@@ -202,7 +202,10 @@ export default function NotificationsScreen() {
         </View>
 
         {listQuery.isLoading ? (
-          <View className="overflow-hidden rounded-xl border border-border bg-card">
+          <View
+            key="loading-notifications"
+            className="overflow-hidden rounded-xl border border-border bg-card"
+          >
             {[0, 1, 2, 3].map((idx) => (
               <View
                 key={idx}
@@ -218,7 +221,10 @@ export default function NotificationsScreen() {
             ))}
           </View>
         ) : items.length === 0 ? (
-          <View className="items-center justify-center rounded-xl border border-dashed border-border bg-card px-6 py-16">
+          <View
+            key="empty-notifications"
+            className="items-center justify-center rounded-xl border border-dashed border-border bg-card px-6 py-16"
+          >
             <View className="mb-3 h-12 w-12 items-center justify-center rounded-full bg-muted">
               {filter === "unread" ? (
                 <CheckCircle2
@@ -253,7 +259,10 @@ export default function NotificationsScreen() {
             )}
           </View>
         ) : (
-          <View className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+          <View
+            key="list-notifications"
+            className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
+          >
             {items.map((item, idx) => (
               <View
                 key={item.id}

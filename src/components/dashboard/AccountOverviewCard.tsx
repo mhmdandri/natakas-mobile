@@ -37,7 +37,7 @@ export function AccountOverviewCard({
       </View>
 
       {isLoading ? (
-        <View className="gap-3">
+        <View key="loading-accounts" className="gap-3">
           {[0, 1, 2].map((idx) => (
             <View
               key={idx}
@@ -55,7 +55,10 @@ export function AccountOverviewCard({
           ))}
         </View>
       ) : visibleAccounts.length === 0 ? (
-        <View className="items-center justify-center rounded-lg border border-dashed border-border py-6 px-4">
+        <View
+          key="empty-accounts"
+          className="items-center justify-center rounded-lg border border-dashed border-border py-6 px-4"
+        >
           <CreditCard
             size={32}
             color={isDark ? "#71717a" : "#a1a1aa"}
@@ -78,7 +81,7 @@ export function AccountOverviewCard({
           </Pressable>
         </View>
       ) : (
-        <View className="gap-2.5">
+        <View key="list-accounts" className="gap-2.5">
           {visibleAccounts.map((acc) => {
             const style = accountTypeStyles[acc.type] ?? accountTypeStyles.bank;
             const Icon = style.icon;

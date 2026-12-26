@@ -429,14 +429,17 @@ export default function GroupDetailScreen() {
               </View>
 
               {groupAccounts.length === 0 ? (
-                <View className="rounded-lg border border-dashed border-border p-4">
+                <View
+                  key="empty-group-accounts"
+                  className="rounded-lg border border-dashed border-border p-4"
+                >
                   <Text className="text-sm text-muted-foreground">
                     Belum ada rekening grup. Tambahkan minimal 1 rekening grup
                     agar anggota dapat mencatat transaksi grup.
                   </Text>
                 </View>
               ) : (
-                <View className="gap-2.5">
+                <View key="list-group-accounts" className="gap-2.5">
                   {groupAccounts.map((acc) => {
                     const style =
                       accountTypeStyles[acc.type] ?? accountTypeStyles.bank;

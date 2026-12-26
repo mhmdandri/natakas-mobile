@@ -32,7 +32,7 @@ export function TransactionMobileList({
 
   if (isLoading) {
     return (
-      <View className="gap-2.5">
+      <View key="loading-transactions" className="gap-2.5">
         {[0, 1, 2, 3].map((idx) => (
           <View
             key={idx}
@@ -57,7 +57,10 @@ export function TransactionMobileList({
 
   if (transactions.length === 0) {
     return (
-      <View className="items-center justify-center rounded-xl border border-dashed border-border bg-card py-12 px-5">
+      <View
+        key="empty-transactions"
+        className="items-center justify-center rounded-xl border border-dashed border-border bg-card py-12 px-5"
+      >
         <ReceiptText size={36} color={mutedColor} style={{ opacity: 0.45 }} />
         <Text className="mt-2.5 text-sm font-medium text-foreground">
           {hasActiveFilter
@@ -87,7 +90,7 @@ export function TransactionMobileList({
   }
 
   return (
-    <View className="gap-2.5">
+    <View key="list-transactions" className="gap-2.5">
       {transactions.map((t) => {
         const accountName = t.transaction_lines?.[0]?.account_name;
         const categoryName = t.category?.name || "Tanpa Kategori";

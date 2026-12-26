@@ -136,7 +136,7 @@ function AddCategoryForm({
               <Pressable
                 key={t}
                 onPress={() => setType(t)}
-                className={`flex-1 items-center rounded-md py-2 ${
+                className={`will-change-variable flex-1 items-center rounded-md py-2 ${
                   type === t ? "bg-card shadow-sm" : ""
                 }`}
               >

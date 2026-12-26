@@ -328,7 +328,7 @@ function TransactionSheetBody({
                   setTransactionType("expense");
                   setSelectedCategory(undefined);
                 }}
-                className={`flex-1 flex-row items-center justify-center gap-2 rounded-md py-2.5 ${
+                className={`will-change-variable flex-1 flex-row items-center justify-center gap-2 rounded-md py-2.5 ${
                   transactionType === "expense" ? "bg-card shadow-sm" : ""
                 }`}
               >
@@ -349,7 +349,7 @@ function TransactionSheetBody({
                   setTransactionType("income");
                   setSelectedCategory(undefined);
                 }}
-                className={`flex-1 flex-row items-center justify-center gap-2 rounded-md py-2.5 ${
+                className={`will-change-variable flex-1 flex-row items-center justify-center gap-2 rounded-md py-2.5 ${
                   transactionType === "income" ? "bg-card shadow-sm" : ""
                 }`}
               >

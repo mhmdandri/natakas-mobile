@@ -349,7 +349,10 @@ export function ReportBreakdownSection({
         </View>
 
         {activeCategories.length === 0 ? (
-          <View className="rounded-xl border border-dashed border-border py-8 px-4">
+          <View
+            key="empty-categories"
+            className="rounded-xl border border-dashed border-border py-8 px-4"
+          >
             <Text className="text-center text-sm text-muted-foreground">
               Belum ada{" "}
               {categoryTab === "expense" ? "pengeluaran" : "pemasukan"} pada
@@ -357,7 +360,7 @@ export function ReportBreakdownSection({
             </Text>
           </View>
         ) : (
-          <View className="gap-2.5">
+          <View key="list-categories" className="gap-2.5">
             {activeCategories.map((cat) => {
               const barColor = resolveCategoryColor(
                 cat.color || "#10b981",
@@ -434,13 +437,16 @@ export function ReportBreakdownSection({
         </View>
 
         {report.accounts.length === 0 ? (
-          <View className="rounded-xl border border-dashed border-border py-8 px-4">
+          <View
+            key="empty-accounts"
+            className="rounded-xl border border-dashed border-border py-8 px-4"
+          >
             <Text className="text-center text-sm text-muted-foreground">
               Belum ada rekening terdaftar
             </Text>
           </View>
         ) : (
-          <View className="gap-2.5">
+          <View key="list-accounts" className="gap-2.5">
             {report.accounts.map((acc) => {
               const style =
                 accountTypeStyles[acc.type as AccountType] ??
@@ -603,13 +609,16 @@ export function ReportBreakdownSection({
         </View>
 
         {report.transactions.length === 0 ? (
-          <View className="rounded-xl border border-dashed border-border py-8 px-4">
+          <View
+            key="empty-transactions"
+            className="rounded-xl border border-dashed border-border py-8 px-4"
+          >
             <Text className="text-center text-sm text-muted-foreground">
               Tidak ada transaksi pada periode {periodLabel}
             </Text>
           </View>
         ) : (
-          <View className="gap-2.5">
+          <View key="list-transactions" className="gap-2.5">
             {report.transactions.slice(0, 15).map((tx) => {
               const isIncome = tx.type === "income";
               const accName = tx.transaction_lines?.[0]?.account_name;

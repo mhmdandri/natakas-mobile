@@ -563,7 +563,7 @@ export function ProfilePreferencesTab() {
                 <Pressable
                   key={opt.id}
                   onPress={() => updatePrefs({ theme: opt.id })}
-                  className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-md py-2 ${
+                  className={`will-change-variable flex-1 flex-row items-center justify-center gap-1.5 rounded-md py-2 ${
                     active ? "bg-card shadow-sm" : ""
                   }`}
                 >

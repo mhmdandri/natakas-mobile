@@ -101,7 +101,10 @@ export default function AccountsScreen() {
             )}
 
             {accounts.length === 0 ? (
-              <View className="items-center justify-center rounded-xl border border-dashed border-border bg-card py-12 px-5">
+              <View
+                key="empty-accounts"
+                className="items-center justify-center rounded-xl border border-dashed border-border bg-card py-12 px-5"
+              >
                 <View className="mb-3 rounded-full bg-emerald-500/10 p-4">
                   <CreditCard
                     size={28}
@@ -126,7 +129,7 @@ export default function AccountsScreen() {
                 </Button>
               </View>
             ) : (
-              <View className="gap-4">
+              <View key="list-accounts" className="gap-4">
                 {accounts.map((acc) => (
                   <AccountCard
                     key={acc.id}
