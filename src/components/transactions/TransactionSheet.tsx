@@ -149,6 +149,7 @@ function TransactionSheetBody({
         type: transactionType,
         scope: activeScope,
         groupId: activeGroupId,
+        userId: user?.data?.id,
         selectedCategory: mode === "edit" ? selectedCategory : undefined,
       }),
     [
@@ -158,6 +159,7 @@ function TransactionSheetBody({
       mode,
       selectedCategory,
       transactionType,
+      user?.data?.id,
     ],
   );
 
