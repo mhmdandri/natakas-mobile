@@ -31,6 +31,7 @@ type TopNavbarProps = {
   title: string;
   description?: string;
   subtitleNode?: ReactNode;
+  centerNode?: ReactNode;
   showBack?: boolean;
   onBack?: () => void;
   rightAction?: NavbarAction;
@@ -41,6 +42,7 @@ export function TopNavbar({
   title,
   description,
   subtitleNode,
+  centerNode,
   showBack = false,
   onBack,
   rightAction,
@@ -106,6 +108,12 @@ export function TopNavbar({
               ) : null}
             </View>
           </View>
+
+          {centerNode && !isLoading && user ? (
+            <View className="shrink-0 items-center justify-center px-1">
+              {centerNode}
+            </View>
+          ) : null}
 
           <View className="shrink-0 flex-row items-center gap-1.5">
             {rightAction && ActionIcon && (

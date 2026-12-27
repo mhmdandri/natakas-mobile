@@ -26,6 +26,7 @@ export type AuthMeUserProfile = {
   address: string;
   bio: string;
   avatarUrl: string;
+  buddyConfig?: string;
 };
 
 export type AuthMeData = {

@@ -24,6 +24,7 @@ import { useUserGroups } from "@/hooks/useGroupsQuery";
 import { useCreateTransfer } from "@/hooks/useTransactionsQuery";
 import { formatMoney } from "@/lib/accountHelpers";
 import { getErrorMessage } from "@/lib/api";
+import { emitBuddyReaction, formatShortRupiah } from "@/lib/buddyEvents";
 import type { Account } from "@/types/account";
 import type { Category } from "@/types/category";
 import type { TransferRequest } from "@/types/transfer";
@@ -196,6 +197,13 @@ function TransferFormBody({
 
     try {
       await transferMutation.mutateAsync(payload);
+      const shortAmount = formatShortRupiah(numericAmount);
+      emitBuddyReaction({
+        type: "transfer",
+        tag: "Transfer Berhasil",
+        message: `Transfer Rp${shortAmount} antar rekening berhasil dicatat!`,
+        durationMs: 3600,
+      });
       toastSuccess("Transfer berhasil");
       onClose();
       onSuccess?.();
