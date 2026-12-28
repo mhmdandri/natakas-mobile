@@ -36,12 +36,15 @@ export function NataHeaderBuddy() {
   const summary = summaryQuery.data;
   const cm = summary?.current_month;
 
+  const primarySummary =
+    summary?.accounts_summary?.find((s) => s.currency === "IDR") ??
+    summary?.accounts_summary?.[0];
   const moodSnapshot = computeBuddyMood({
     totalIncome: cm?.total_income ?? 0,
     totalExpense: cm?.total_expense ?? 0,
     transactionCount: cm?.transaction_count ?? 0,
     accountCount: summary?.accounts?.length ?? 0,
-    totalBalance: summary?.accounts_summary?.[0]?.totalBalance ?? 0,
+    totalBalance: primarySummary?.totalBalance ?? 0,
     topCategoryName: summary?.expense_by_category?.[0]?.name,
   });
 
