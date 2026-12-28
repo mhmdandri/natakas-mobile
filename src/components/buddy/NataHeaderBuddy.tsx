@@ -41,6 +41,7 @@ export function NataHeaderBuddy() {
     totalExpense: cm?.total_expense ?? 0,
     transactionCount: cm?.transaction_count ?? 0,
     accountCount: summary?.accounts?.length ?? 0,
+    totalBalance: summary?.accounts_summary?.[0]?.totalBalance ?? 0,
     topCategoryName: summary?.expense_by_category?.[0]?.name,
   });
 
