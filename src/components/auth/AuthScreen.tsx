@@ -31,7 +31,9 @@ import { Button } from "@/components/ui/Button";
 import { useToast } from "@/providers/ToastProvider";
 import { usePreferences } from "@/providers/PreferencesProvider";
 
-const TURNSTILE_URL = process.env.EXPO_PUBLIC_TURNSTILE_URL;
+const TURNSTILE_URL = (process.env.EXPO_PUBLIC_TURNSTILE_URL || "")
+  .trim()
+  .replace(/\/$/, "");
 
 type AuthMode =
   | "login"
@@ -553,9 +555,16 @@ export function AuthScreen({
                     source={{
                       uri: `${TURNSTILE_URL}?action=${isRegister ? "signup" : "login"}`,
                     }}
+                    originWhitelist={["https://*", "http://*", "about:*", "blob:*"]}
+                    javaScriptEnabled
+                    domStorageEnabled
+                    sharedCookiesEnabled
+                    thirdPartyCookiesEnabled
+                    setSupportMultipleWindows={false}
                     scrollEnabled={false}
+                    style={{ flex: 1, backgroundColor: "transparent" }}
                     onMessage={(e) => {
-                      if (e.nativeEvent.url.startsWith(`${TURNSTILE_URL}?`)) {
+                      if (e.nativeEvent.url.startsWith(TURNSTILE_URL)) {
                         setTurnstileToken(e.nativeEvent.data);
                       }
                     }}
@@ -625,21 +634,6 @@ export function AuthScreen({
                     </Text>
                   </Pressable>
                 </View>
-
-                {isLogin && (
-                  <View className="mt-4 flex-row flex-wrap items-center justify-center gap-x-4 gap-y-1">
-                    <Pressable onPress={() => switchMode("verify-email")}>
-                      <Text className="text-xs text-muted-foreground">
-                        Verifikasi Token
-                      </Text>
-                    </Pressable>
-                    <Pressable onPress={() => switchMode("reset-password")}>
-                      <Text className="text-xs text-muted-foreground">
-                        Reset via Token
-                      </Text>
-                    </Pressable>
-                  </View>
-                )}
               </>
             )}
 

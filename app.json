@@ -9,7 +9,8 @@
     "userInterfaceStyle": "automatic",
     "ios": {},
     "android": {
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.mhmdandri.mohaproject"
     },
     "web": {
       "output": "server",
