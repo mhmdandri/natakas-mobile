@@ -28,6 +28,7 @@ import {
   useCreateTransaction,
   useUpdateTransaction,
 } from "@/hooks/useTransactionsQuery";
+import { emitBuddyReaction, formatShortRupiah } from "@/lib/buddyEvents";
 import {
   canDeleteCategory,
   prepareScopedCategories,
@@ -259,6 +260,16 @@ function TransactionSheetBody({
         toastSuccess("Berhasil memperbarui transaksi");
       } else {
         await createTx.mutateAsync(body);
+        const isIncome = transactionType === "income";
+        const shortAmount = formatShortRupiah(numericAmount);
+        emitBuddyReaction({
+          type: isIncome ? "income" : "expense",
+          tag: isIncome ? "Pemasukan Masuk" : "Pengeluaran Tercatat",
+          message: isIncome
+            ? `Yeay! Pemasukan +Rp${shortAmount} tercatat. Arus kas makin sehat!`
+            : `Pengeluaran -Rp${shortAmount} tercatat. Tetap pantau anggaranmu ya!`,
+          durationMs: 3600,
+        });
         toastSuccess("Berhasil membuat transaksi");
       }
       onClose();

@@ -12,6 +12,7 @@ import {
   ProfileTabs,
   type ProfileTab,
 } from "@/components/profile/ProfileComponents";
+import { ProfileBuddyTab } from "@/components/profile/ProfileBuddyTab";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/providers/AuthProvider";
 import { useToast } from "@/providers/ToastProvider";
@@ -159,6 +160,8 @@ export default function ProfileScreen() {
             )}
 
             {activeTab === "preferences" && <ProfilePreferencesTab />}
+
+            {activeTab === "buddy" && <ProfileBuddyTab />}
           </>
         )}
       </ScrollView>

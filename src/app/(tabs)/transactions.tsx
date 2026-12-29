@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { TopNavbar } from "@/components/layout/TopNavbar";
+import { NataHeaderBuddy } from "@/components/buddy/NataHeaderBuddy";
 import { FilterCard } from "@/components/transactions/FilterCard";
 import { TransactionMobileList } from "@/components/transactions/TransactionMobileList";
 import { TransactionDateFilterDialog } from "@/components/transactions/TransactionDateFilterDialog";
@@ -132,6 +133,7 @@ export default function TransactionsScreen() {
       <TopNavbar
         title="Transaksi"
         description="Kelola dan pantau semua transaksi keuanganmu"
+        centerNode={<NataHeaderBuddy />}
       />
 
       <ScrollView

@@ -41,7 +41,7 @@ import { getErrorMessage } from "@/lib/api";
 import type { AuthMeResponse } from "@/types/auth";
 import type { ProfileUpdatePayload } from "@/types/profile";
 
-export type ProfileTab = "profile" | "security" | "preferences";
+export type ProfileTab = "profile" | "security" | "preferences" | "buddy";
 
 export function ProfileHeaderCard({
   userData,
@@ -222,9 +222,10 @@ export function ProfileTabs({
   onChangeTab: (tab: ProfileTab) => void;
 }) {
   const tabs: { id: ProfileTab; label: string }[] = [
-    { id: "profile", label: "Informasi Profil" },
+    { id: "profile", label: "Profil" },
     { id: "security", label: "Keamanan" },
     { id: "preferences", label: "Preferensi" },
+    { id: "buddy", label: "Nata Buddy" },
   ];
 
   return (
