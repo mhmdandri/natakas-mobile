@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import {
   ChevronLeft,
@@ -70,13 +70,16 @@ export function ProfileBuddyTab() {
   const { toastError, toastSuccess } = useToast();
   const updateProfile = useUpdateProfile();
 
-  const savedConfig = parseBuddyConfig(user?.userProfile?.buddyConfig);
+  const rawConfig = user?.userProfile?.buddyConfig;
+  const savedConfig = parseBuddyConfig(rawConfig);
+  const [prevRawConfig, setPrevRawConfig] = useState(rawConfig);
   const [draft, setDraft] = useState<BuddyConfig>(savedConfig);
   const [previewMood, setPreviewMood] = useState<BuddyMoodId>("happy");
 
-  useEffect(() => {
-    setDraft(parseBuddyConfig(user?.userProfile?.buddyConfig));
-  }, [user?.userProfile?.buddyConfig]);
+  if (rawConfig !== prevRawConfig) {
+    setPrevRawConfig(rawConfig);
+    setDraft(savedConfig);
+  }
 
   const isDirty = JSON.stringify(draft) !== JSON.stringify(savedConfig);
   const moodMeta = BUDDY_MOOD_META[previewMood];
@@ -92,7 +95,7 @@ export function ProfileBuddyTab() {
   };
 
   const handleRandomize = () => {
-    const pick = <T extends string>(arr: Array<{ id: T }>): T =>
+    const pick = <T extends string>(arr: { id: T }[]): T =>
       arr[Math.floor(Math.random() * arr.length)].id;
     setDraft((prev) => ({
       ...prev,

@@ -73,7 +73,7 @@ export const DEFAULT_BUDDY_CONFIG: BuddyConfig = {
   lashes: false,
 };
 
-export const BUDDY_BODY_COLORS: Array<{
+export const BUDDY_BODY_COLORS: {
   id: BuddyBodyColorId;
   label: string;
   light: string;
@@ -81,7 +81,7 @@ export const BUDDY_BODY_COLORS: Array<{
   dark: string;
   rim: string;
   cheek: string;
-}> = [
+}[] = [
   { id: "cream", label: "Cream", light: "#fff7ec", mid: "#f0dcc2", dark: "#cfb293", rim: "#ffe7c7", cheek: "#f79c92" },
   { id: "mint", label: "Mint", light: "#e5fbf2", mid: "#9ce0c4", dark: "#5ea88a", rim: "#c8f8e3", cheek: "#f6999f" },
   { id: "sky", label: "Sky", light: "#e8f6ff", mid: "#a3d6f5", dark: "#5e9bc4", rim: "#ccecff", cheek: "#f79fb4" },
@@ -89,7 +89,7 @@ export const BUDDY_BODY_COLORS: Array<{
   { id: "lavender", label: "Lavender", light: "#f4efff", mid: "#cbb8f5", dark: "#8f79c7", rim: "#e4d8ff", cheek: "#f49ec3" },
 ];
 
-export const BUDDY_ACCENT_COLORS: Array<{
+export const BUDDY_ACCENT_COLORS: {
   id: BuddyAccentColorId;
   label: string;
   main: string;
@@ -97,7 +97,7 @@ export const BUDDY_ACCENT_COLORS: Array<{
   dark: string;
   hair: string;
   hairLight: string;
-}> = [
+}[] = [
   { id: "emerald", label: "Emerald", main: "#10b981", light: "#6ee7b7", dark: "#067552", hair: "#3d2e28", hairLight: "#695147" },
   { id: "navy", label: "Navy", main: "#3b82f6", light: "#93c5fd", dark: "#1d4ed8", hair: "#263142", hairLight: "#495d7a" },
   { id: "coral", label: "Coral", main: "#f97352", light: "#fdba9a", dark: "#bd462b", hair: "#6b372c", hairLight: "#9a5748" },
@@ -107,7 +107,7 @@ export const BUDDY_ACCENT_COLORS: Array<{
   { id: "charcoal", label: "Slate", main: "#475569", light: "#94a3b8", dark: "#1e293b", hair: "#1f2428", hairLight: "#424a52" },
 ];
 
-export const BUDDY_HAIRS: Array<{ id: BuddyHairId; label: string }> = [
+export const BUDDY_HAIRS: { id: BuddyHairId; label: string }[] = [
   { id: "none", label: "Polos" },
   { id: "tuft", label: "Jambul" },
   { id: "bangs", label: "Poni" },
@@ -120,7 +120,7 @@ export const BUDDY_HAIRS: Array<{ id: BuddyHairId; label: string }> = [
   { id: "bob", label: "Bob" },
 ];
 
-export const BUDDY_OUTFITS: Array<{ id: BuddyOutfitId; label: string }> = [
+export const BUDDY_OUTFITS: { id: BuddyOutfitId; label: string }[] = [
   { id: "none", label: "Polos" },
   { id: "hoodie", label: "Hoodie" },
   { id: "scarf", label: "Syal" },
@@ -130,7 +130,7 @@ export const BUDDY_OUTFITS: Array<{ id: BuddyOutfitId; label: string }> = [
   { id: "cardigan", label: "Cardigan" },
 ];
 
-export const BUDDY_HATS: Array<{ id: BuddyHatId; label: string }> = [
+export const BUDDY_HATS: { id: BuddyHatId; label: string }[] = [
   { id: "none", label: "Polos" },
   { id: "beanie", label: "Beanie" },
   { id: "cap", label: "Cap" },

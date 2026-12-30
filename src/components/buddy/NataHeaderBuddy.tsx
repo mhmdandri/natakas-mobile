@@ -161,10 +161,12 @@ export function NataHeaderBuddy() {
   }));
 
   const triggerBounce = () => {
-    scale.value = withSequence(
-      withTiming(0.92, { duration: 90 }),
-      withTiming(1.08, { duration: 140 }),
-      withTiming(1, { duration: 140 }),
+    scale.set(
+      withSequence(
+        withTiming(0.92, { duration: 90 }),
+        withTiming(1.08, { duration: 140 }),
+        withTiming(1, { duration: 140 }),
+      ),
     );
   };
 
