@@ -12,7 +12,7 @@ import { X } from "lucide-react-native";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { SelectField } from "@/components/ui/SelectModal";
-import { CURRENCIES } from "@/lib/accountHelpers";
+import { CURRENCIES, getAccountNumberFieldMeta } from "@/lib/accountHelpers";
 import { useCreateAccount } from "@/hooks/useAccountsQuery";
 import { usePreferences } from "@/providers/PreferencesProvider";
 import { useToast } from "@/providers/ToastProvider";
@@ -42,6 +42,7 @@ function AddAccountForm({
   const [type, setType] = useState<AccountType>("bank");
   const [currency, setCurrency] = useState(prefs.currency || "IDR");
   const [firstBalance, setFirstBalance] = useState("0");
+  const numberFieldMeta = getAccountNumberFieldMeta(type);
 
   const handleSubmit = async () => {
     if (createAccount.isPending) return;
@@ -58,7 +59,7 @@ function AddAccountForm({
     try {
       await createAccount.mutateAsync({
         name: name.trim(),
-        number: number.trim() || null,
+        number: type === "cash" ? null : number.trim() || null,
         type,
         currency: currency || "IDR",
         first_balance: parsedBalance,
@@ -110,21 +111,15 @@ function AddAccountForm({
         </View>
 
         <View className="gap-1.5">
-          <Text className="text-sm text-muted-foreground">No Rekening</Text>
-          <Input
-            value={number}
-            onChangeText={setNumber}
-            placeholder="4123-456-7890"
-            editable={!createAccount.isPending}
-          />
-        </View>
-
-        <View className="gap-1.5">
           <Text className="text-sm text-muted-foreground">Tipe Rekening</Text>
           <SelectField
             title="Tipe Rekening"
             value={type}
-            onValueChange={(v) => setType(v as AccountType)}
+            onValueChange={(v) => {
+              const nextType = v as AccountType;
+              setType(nextType);
+              if (nextType === "cash") setNumber("");
+            }}
             disabled={createAccount.isPending}
             options={[
               { value: "bank", label: "Bank" },
@@ -133,6 +128,21 @@ function AddAccountForm({
             ]}
           />
         </View>
+
+        {numberFieldMeta.visible && (
+          <View className="gap-1.5">
+            <Text className="text-sm text-muted-foreground">
+              {numberFieldMeta.label}
+            </Text>
+            <Input
+              value={number}
+              onChangeText={setNumber}
+              placeholder={numberFieldMeta.placeholder}
+              maxLength={50}
+              editable={!createAccount.isPending}
+            />
+          </View>
+        )}
 
         <View className="gap-1.5">
           <Text className="text-sm text-muted-foreground">Mata Uang</Text>
