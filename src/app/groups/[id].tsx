@@ -294,6 +294,13 @@ export default function GroupDetailScreen() {
     if (!confirmDialog) return { title: "", desc: "", label: "Hapus" };
     switch (confirmDialog.kind) {
       case "deleteTransaction":
+        if (confirmDialog.tx.is_transfer) {
+          return {
+            title: "Hapus Transaksi Transfer",
+            desc: "Apakah Anda yakin ingin menghapus transaksi transfer ini? Kedua sisi transaksi (Transfer Out dan Transfer In) akan ikut terhapus.",
+            label: "Hapus",
+          };
+        }
         return {
           title: "Hapus Transaksi",
           desc: "Apakah Anda yakin ingin menghapus transaksi grup ini? Saldo rekening akan otomatis disesuaikan.",

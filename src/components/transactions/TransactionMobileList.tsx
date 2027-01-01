@@ -147,7 +147,7 @@ export function TransactionMobileList({
                   {Math.abs(t.total_amount ?? 0).toLocaleString("id-ID")}
                 </Text>
 
-                {(onEdit || onDelete) && !t.is_transfer && (
+                {(onEdit || onDelete) && (
                   <View className="flex-row items-center gap-0.5">
                     {onEdit && (
                       <Pressable

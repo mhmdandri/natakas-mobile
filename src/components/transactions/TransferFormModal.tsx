@@ -21,7 +21,11 @@ import { usePreferences } from "@/providers/PreferencesProvider";
 import { useUserAccounts } from "@/hooks/useAccountsQuery";
 import { useCategories } from "@/hooks/useCategoriesQuery";
 import { useUserGroups } from "@/hooks/useGroupsQuery";
-import { useCreateTransfer } from "@/hooks/useTransactionsQuery";
+import {
+  useCreateTransfer,
+  useTransferDetail,
+  useUpdateTransfer,
+} from "@/hooks/useTransactionsQuery";
 import { formatMoney } from "@/lib/accountHelpers";
 import { getErrorMessage } from "@/lib/api";
 import { emitBuddyReaction, formatShortRupiah } from "@/lib/buddyEvents";
@@ -76,12 +80,35 @@ function findDefaultTransferCategory(
   return matches.find((cat) => !cat.group_id && !cat.owner_user_id);
 }
 
+const stripTransferTitleSuffix = (rawTitle: string): string => {
+  return rawTitle
+    .trim()
+    .replace(/\s*\(Transfer (Out|In)\)\s*$/i, "")
+    .trim();
+};
+
+const extractTransferUserDescription = (rawDesc?: string | null): string => {
+  if (!rawDesc) return "";
+  const trimmed = rawDesc.trim();
+  if (!trimmed) return "";
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith("transfer ke ") || lower.startsWith("transfer dari ")) {
+    return "";
+  }
+  const suffixMatch = trimmed.match(/\s*\(Transfer (ke|dari) [^)]+\)\s*$/i);
+  if (suffixMatch && suffixMatch.index !== undefined) {
+    return trimmed.slice(0, suffixMatch.index).trim();
+  }
+  return trimmed;
+};
+
 type TransferFormModalProps = {
   open: boolean;
   onClose: () => void;
   onSuccess?: () => void;
   defaultFromAccountId?: string;
   defaultToAccountId?: string;
+  editTransactionId?: string | null;
 };
 
 function TransferFormBody({
@@ -89,7 +116,9 @@ function TransferFormBody({
   onSuccess,
   defaultFromAccountId,
   defaultToAccountId,
+  editTransactionId,
 }: Omit<TransferFormModalProps, "open">) {
+  const isEditMode = Boolean(editTransactionId);
   const insets = useSafeAreaInsets();
   const { isDark } = usePreferences();
   const { user } = useAuth();
@@ -98,21 +127,57 @@ function TransferFormBody({
   const accountsQuery = useUserAccounts(user?.data?.id);
   const categoriesQuery = useCategories(null, true);
   const groupsQuery = useUserGroups(user?.data?.id);
-  const transferMutation = useCreateTransfer();
+  const transferDetailQuery = useTransferDetail(editTransactionId);
+  const createTransferMutation = useCreateTransfer();
+  const updateTransferMutation = useUpdateTransfer();
 
+  const isMutating =
+    createTransferMutation.isPending || updateTransferMutation.isPending;
+
+  const [hydratedId, setHydratedId] = useState<string | null>(null);
   const [fromAccountId, setFromAccountId] = useState(
     defaultFromAccountId ?? "",
   );
   const [toAccountId, setToAccountId] = useState(defaultToAccountId ?? "");
+  const [existingCategoryId, setExistingCategoryId] = useState<string | null>(
+    null,
+  );
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(getTodayDateInput);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const transferDetail = transferDetailQuery.data;
+  if (isEditMode && editTransactionId && transferDetail && hydratedId !== editTransactionId) {
+    setHydratedId(editTransactionId);
+    const expTx = transferDetail.expense_transaction;
+    const incTx = transferDetail.income_transaction;
+    setFromAccountId(expTx?.transaction_lines?.[0]?.account_id ?? "");
+    setToAccountId(incTx?.transaction_lines?.[0]?.account_id ?? "");
+    setExistingCategoryId(expTx?.category_id ?? null);
+    setTitle(stripTransferTitleSuffix(expTx?.title ?? ""));
+    setAmount(String(Math.abs(expTx?.total_amount ?? 0)));
+    setDate(expTx?.date || getTodayDateInput());
+    setDescription(extractTransferUserDescription(expTx?.description));
+  }
+
+  const existingFromId =
+    transferDetail?.expense_transaction?.transaction_lines?.[0]?.account_id ??
+    "";
+  const existingToId =
+    transferDetail?.income_transaction?.transaction_lines?.[0]?.account_id ??
+    "";
+
   const activeAccounts = useMemo(
-    () => (accountsQuery.data?.data ?? []).filter((acc) => acc.is_active),
-    [accountsQuery.data?.data],
+    () =>
+      (accountsQuery.data?.data ?? []).filter(
+        (acc) =>
+          acc.is_active ||
+          acc.id === existingFromId ||
+          acc.id === existingToId,
+      ),
+    [accountsQuery.data?.data, existingFromId, existingToId],
   );
 
   const groupNameMap = useMemo(() => {
@@ -155,10 +220,20 @@ function TransferFormBody({
     .map(formatOption);
 
   const hasEnoughAccounts = activeAccounts.length >= 2;
-  const isLoadingData = accountsQuery.isLoading || categoriesQuery.isLoading;
+  const isLoadingData =
+    accountsQuery.isLoading ||
+    categoriesQuery.isLoading ||
+    (isEditMode && transferDetailQuery.isLoading);
+  const detailLoadError =
+    isEditMode && transferDetailQuery.isError
+      ? getErrorMessage(
+          transferDetailQuery.error,
+          "Gagal memuat detail transfer. Pastikan Anda memiliki akses ke kedua rekening transfer ini.",
+        )
+      : null;
 
   const handleSubmit = async () => {
-    if (transferMutation.isPending || isLoadingData) return;
+    if (isMutating || isLoadingData || detailLoadError) return;
     setSubmitError(null);
 
     const trimmedTitle = title.trim();
@@ -183,12 +258,14 @@ function TransferFormBody({
       return;
     }
 
+    const resolvedCategoryId = isEditMode
+      ? (existingCategoryId ?? defaultTransferCategory?.id)
+      : defaultTransferCategory?.id;
+
     const payload: TransferRequest = {
       from_account_id: fromAccountId,
       to_account_id: toAccountId,
-      ...(defaultTransferCategory
-        ? { category_id: defaultTransferCategory.id }
-        : {}),
+      ...(resolvedCategoryId ? { category_id: resolvedCategoryId } : {}),
       title: trimmedTitle,
       total_amount: numericAmount,
       ...(description.trim() ? { description: description.trim() } : {}),
@@ -196,19 +273,32 @@ function TransferFormBody({
     };
 
     try {
-      await transferMutation.mutateAsync(payload);
-      const shortAmount = formatShortRupiah(numericAmount);
-      emitBuddyReaction({
-        type: "transfer",
-        tag: "Transfer Berhasil",
-        message: `Transfer Rp${shortAmount} antar rekening berhasil dicatat!`,
-        durationMs: 3600,
-      });
-      toastSuccess("Transfer berhasil");
+      if (isEditMode && editTransactionId) {
+        await updateTransferMutation.mutateAsync({
+          id: editTransactionId,
+          payload,
+        });
+        toastSuccess("Transfer berhasil diperbarui (Transfer Out & In tersinkron)");
+      } else {
+        await createTransferMutation.mutateAsync(payload);
+        const shortAmount = formatShortRupiah(numericAmount);
+        emitBuddyReaction({
+          type: "transfer",
+          tag: "Transfer Berhasil",
+          message: `Transfer Rp${shortAmount} antar rekening berhasil dicatat!`,
+          durationMs: 3600,
+        });
+        toastSuccess("Transfer berhasil");
+      }
       onClose();
       onSuccess?.();
     } catch (e) {
-      const msg = getErrorMessage(e, "Gagal melakukan transfer.");
+      const msg = getErrorMessage(
+        e,
+        isEditMode
+          ? "Gagal memperbarui transfer."
+          : "Gagal melakukan transfer.",
+      );
       setSubmitError(msg);
       toastError(msg);
     }
@@ -228,17 +318,20 @@ function TransferFormBody({
           <View className="flex-row items-center gap-2">
             <ArrowRightLeft size={20} color="#059669" />
             <Text className="text-lg font-semibold text-foreground">
-              Transfer Antar Rekening
+              {isEditMode
+                ? "Edit Transfer Antar Rekening"
+                : "Transfer Antar Rekening"}
             </Text>
           </View>
           <Text className="mt-1 text-xs text-muted-foreground">
-            Pindahkan saldo antar rekening pribadi maupun grup yang dapat Anda
-            akses.
+            {isEditMode
+              ? "Perubahan akan otomatis memperbarui transaksi Transfer Out dan Transfer In secara bersamaan."
+              : "Pindahkan saldo antar rekening pribadi maupun grup yang dapat Anda akses."}
           </Text>
         </View>
         <Pressable
           hitSlop={8}
-          disabled={transferMutation.isPending}
+          disabled={isMutating}
           onPress={onClose}
           className="rounded-lg p-1.5"
         >
@@ -257,6 +350,19 @@ function TransferFormBody({
             <Skeleton className="h-11 w-full rounded-lg" />
             <Skeleton className="h-11 w-full rounded-lg" />
             <Skeleton className="h-24 w-full rounded-lg" />
+          </View>
+        ) : detailLoadError ? (
+          <View className="rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950/30">
+            <Text className="text-sm text-red-600 dark:text-red-400">
+              {detailLoadError}
+            </Text>
+            <Button
+              variant="outline"
+              size="sm"
+              label="Coba lagi"
+              onPress={() => void transferDetailQuery.refetch()}
+              className="mt-2 self-start"
+            />
           </View>
         ) : (
           <>
@@ -277,7 +383,7 @@ function TransferFormBody({
                 value={fromAccountId}
                 options={fromOptions}
                 placeholder="Pilih akun asal"
-                disabled={transferMutation.isPending || !hasEnoughAccounts}
+                disabled={isMutating || !hasEnoughAccounts}
                 onValueChange={(val) => {
                   setFromAccountId(val);
                   if (val === toAccountId) setToAccountId("");
@@ -295,7 +401,7 @@ function TransferFormBody({
                 value={toAccountId}
                 options={toOptions}
                 placeholder="Pilih akun tujuan"
-                disabled={transferMutation.isPending || !hasEnoughAccounts}
+                disabled={isMutating || !hasEnoughAccounts}
                 onValueChange={(val) => {
                   setToAccountId(val);
                   setSubmitError(null);
@@ -334,7 +440,7 @@ function TransferFormBody({
                   setSubmitError(null);
                 }}
                 placeholder="cth: Tarikan Tunai / Setor Kas Grup"
-                editable={!transferMutation.isPending}
+                editable={!isMutating}
               />
             </View>
 
@@ -350,7 +456,7 @@ function TransferFormBody({
                 }}
                 placeholder="500000"
                 keyboardType="decimal-pad"
-                editable={!transferMutation.isPending}
+                editable={!isMutating}
               />
             </View>
 
@@ -362,7 +468,7 @@ function TransferFormBody({
                 value={date}
                 onChangeText={setDate}
                 placeholder="2026-01-01"
-                editable={!transferMutation.isPending}
+                editable={!isMutating}
               />
             </View>
 
@@ -377,7 +483,7 @@ function TransferFormBody({
                 value={description}
                 onChangeText={setDescription}
                 placeholder="Catatan tambahan untuk transfer ini"
-                editable={!transferMutation.isPending}
+                editable={!isMutating}
               />
             </View>
 
@@ -394,16 +500,22 @@ function TransferFormBody({
 
       <View className="gap-2 border-t border-border px-5 pt-3">
         <Button
-          label={transferMutation.isPending ? "Memproses..." : "Kirim Transfer"}
+          label={
+            isMutating
+              ? "Memproses..."
+              : isEditMode
+                ? "Simpan Perubahan"
+                : "Kirim Transfer"
+          }
           onPress={() => void handleSubmit()}
-          disabled={isLoadingData || !hasEnoughAccounts}
-          loading={transferMutation.isPending}
+          disabled={isLoadingData || Boolean(detailLoadError) || !hasEnoughAccounts}
+          loading={isMutating}
         />
         <Button
           variant="outline"
           label="Batal"
           onPress={onClose}
-          disabled={transferMutation.isPending}
+          disabled={isMutating}
         />
       </View>
     </KeyboardAvoidingView>
@@ -419,7 +531,7 @@ export function TransferFormModal(props: TransferFormModalProps) {
     >
       {props.open && (
         <TransferFormBody
-          key={`${props.defaultFromAccountId ?? ""}-${props.defaultToAccountId ?? ""}`}
+          key={`${props.editTransactionId ?? "create"}-${props.defaultFromAccountId ?? ""}-${props.defaultToAccountId ?? ""}`}
           {...props}
         />
       )}

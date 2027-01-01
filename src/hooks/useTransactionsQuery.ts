@@ -157,3 +157,26 @@ export function useCreateTransfer() {
     onSuccess: () => invalidateFinancialData(qc),
   });
 }
+
+export function useTransferDetail(transactionId?: string | null) {
+  return useQuery({
+    queryKey: ["transactions", "transfer", transactionId ?? ""] as const,
+    queryFn: () =>
+      api<TransferResponse>(`transactions/transfer/${transactionId}`),
+    enabled: Boolean(transactionId),
+  });
+}
+
+export function useUpdateTransfer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: TransferRequest;
+    }) => api<TransferResponse>(`transactions/transfer/${id}`, "PUT", payload),
+    onSuccess: () => invalidateFinancialData(qc),
+  });
+}

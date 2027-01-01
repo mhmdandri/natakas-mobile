@@ -226,8 +226,16 @@ export default function TransactionsScreen() {
 
       <DialogDelete
         open={Boolean(deletingTx)}
-        title="Hapus Transaksi"
-        description="Apakah Anda yakin ingin menghapus transaksi ini? Tindakan ini tidak dapat dibatalkan."
+        title={
+          deletingTx?.is_transfer
+            ? "Hapus Transaksi Transfer"
+            : "Hapus Transaksi"
+        }
+        description={
+          deletingTx?.is_transfer
+            ? "Apakah Anda yakin ingin menghapus transaksi transfer ini? Kedua sisi transaksi (Transfer Out dan Transfer In) akan ikut terhapus."
+            : "Apakah Anda yakin ingin menghapus transaksi ini? Tindakan ini tidak dapat dibatalkan."
+        }
         onClose={() => {
           if (!deleteMutation.isPending) setDeletingTx(null);
         }}

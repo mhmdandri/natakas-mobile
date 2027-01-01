@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { DialogDelete } from "@/components/ui/DialogDelete";
 import { CategoryPicker } from "./CategoryPicker";
 import { AddCategoryModal } from "./AddCategoryModal";
+import { TransferFormModal } from "./TransferFormModal";
 import { useAuth } from "@/providers/AuthProvider";
 import { useToast } from "@/providers/ToastProvider";
 import { usePreferences } from "@/providers/PreferencesProvider";
@@ -589,6 +590,16 @@ function TransactionSheetBody({
 }
 
 export function TransactionSheet(props: TransactionSheetProps) {
+  if (props.mode === "edit" && props.transaction?.is_transfer) {
+    return (
+      <TransferFormModal
+        open={props.open}
+        editTransactionId={props.transaction.id}
+        onClose={props.onClose}
+        onSuccess={props.onSuccess}
+      />
+    );
+  }
   return (
     <Modal
       visible={props.open}
