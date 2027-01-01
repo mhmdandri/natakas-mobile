@@ -98,6 +98,7 @@ export function useUpdateGroup() {
       api<GroupDetailResponse>(`groups/${id}`, "PUT", payload),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.groups.all });
+      void qc.invalidateQueries({ queryKey: queryKeys.transactions.all });
       void qc.invalidateQueries({ queryKey: queryKeys.reports.all });
     },
   });

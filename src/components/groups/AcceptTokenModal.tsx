@@ -142,6 +142,7 @@ function AcceptTokenForm({
     !previewError &&
     !inactiveMessage;
 
+  const cameFromLink = Boolean(initialToken.trim());
   const mutedColor = isDark ? "#a1a1aa" : "#71717a";
 
   return (
@@ -149,10 +150,14 @@ function AcceptTokenForm({
       <View className="mb-3 flex-row items-start justify-between gap-2">
         <View className="flex-1">
           <Text className="text-base font-semibold text-foreground">
-            Gabung Grup via Undangan
+            {cameFromLink
+              ? "Konfirmasi Undangan Grup"
+              : "Gabung Grup via Undangan"}
           </Text>
           <Text className="mt-0.5 text-xs text-muted-foreground">
-            Tempel link atau kode token undangan untuk melihat detail grup.
+            {cameFromLink
+              ? "Periksa detail undangan grup di bawah sebelum menerima atau menolak."
+              : "Tempel link atau kode token undangan untuk melihat detail grup."}
           </Text>
         </View>
         <Pressable
@@ -166,21 +171,23 @@ function AcceptTokenForm({
       </View>
 
       <View className="gap-3.5">
-        <View className="gap-1.5">
-          <Text className="text-xs font-medium text-muted-foreground">
-            Link atau Token Undangan
-          </Text>
-          <Input
-            value={tokenInput}
-            onChangeText={setTokenInput}
-            placeholder="Tempel link undangan atau token UUID..."
-            autoCapitalize="none"
-            editable={!isLoading}
-          />
-          <Text className="text-[11px] text-muted-foreground">
-            Email akun Anda harus sesuai dengan email tujuan undangan.
-          </Text>
-        </View>
+        {!cameFromLink && (
+          <View className="gap-1.5">
+            <Text className="text-xs font-medium text-muted-foreground">
+              Link atau Token Undangan
+            </Text>
+            <Input
+              value={tokenInput}
+              onChangeText={setTokenInput}
+              placeholder="Tempel link undangan atau token UUID..."
+              autoCapitalize="none"
+              editable={!isLoading}
+            />
+            <Text className="text-[11px] text-muted-foreground">
+              Email akun Anda harus sesuai dengan email tujuan undangan.
+            </Text>
+          </View>
+        )}
 
         {previewQuery.isFetching && !preview && (
           <View className="gap-2.5 rounded-xl border border-border bg-muted/30 p-3.5">

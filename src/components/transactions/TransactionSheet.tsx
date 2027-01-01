@@ -35,7 +35,7 @@ import {
   prepareScopedCategories,
 } from "@/lib/categoryHelpers";
 import { formatMoney } from "@/lib/accountHelpers";
-import { asset, getErrorMessage } from "@/lib/api";
+import { appendFileToFormData, asset, getErrorMessage } from "@/lib/api";
 import type { Scope } from "@/types/account";
 import type { Category } from "@/types/category";
 import type {
@@ -245,13 +245,14 @@ function TransactionSheetBody({
       for (const [k, v] of Object.entries(payload)) {
         if (v !== undefined && v !== null) form.append(k, String(v));
       }
-      files.forEach((f) => {
-        form.append("attachments", {
+      for (const f of files) {
+        await appendFileToFormData(form, "attachments", {
           uri: f.uri,
           name: f.name,
-          type: f.mimeType || "application/octet-stream",
-        } as unknown as Blob);
-      });
+          mimeType: f.mimeType || "application/octet-stream",
+          webFile: (f as { file?: File }).file ?? null,
+        });
+      }
       body = form;
     }
 
@@ -269,6 +270,8 @@ function TransactionSheetBody({
           message: isIncome
             ? `Yeay! Pemasukan +Rp${shortAmount} tercatat. Arus kas makin sehat!`
             : `Pengeluaran -Rp${shortAmount} tercatat. Tetap pantau anggaranmu ya!`,
+          burstType: isIncome ? "income" : "expense",
+          burstLabel: `${isIncome ? "+" : "-"}Rp${shortAmount}`,
           durationMs: 3600,
         });
         toastSuccess("Berhasil membuat transaksi");

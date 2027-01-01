@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { TrendingDown, TrendingUp, Wallet } from "lucide-react-native";
 import { TopNavbar } from "@/components/layout/TopNavbar";
-import { NataHeaderBuddy } from "@/components/buddy/NataHeaderBuddy";
 import { TitleCard } from "@/components/dashboard/TitleCard";
 import { MonthlyFinanceChart } from "@/components/charts/MonthlyFinanceChart";
 import {
@@ -76,7 +75,6 @@ export default function DashboardScreen() {
             ? `Selamat datang kembali, ${firstName}!`
             : "Kelola keuanganmu dengan lebih mudah"
         }
-        centerNode={<NataHeaderBuddy />}
       />
 
       <ScrollView
@@ -120,6 +118,7 @@ export default function DashboardScreen() {
             icon={<TrendingUp size={20} color={emeraldColor} />}
             variant="income"
             currency={primaryCurrency}
+            subtitle={summary?.period?.label}
             isLoading={isLoading}
           />
           <TitleCard
@@ -128,6 +127,7 @@ export default function DashboardScreen() {
             icon={<TrendingDown size={20} color={redColor} />}
             variant="expense"
             currency={primaryCurrency}
+            subtitle={summary?.period?.label}
             isLoading={isLoading}
           />
         </View>

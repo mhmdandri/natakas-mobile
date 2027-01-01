@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import Constants from "expo-constants";
+import { File as ExpoFile } from "expo-file-system";
 
 const host =
   Constants.expoConfig?.hostUri?.split(":")[0] ||
@@ -8,6 +9,20 @@ const host =
 export const base = (
   process.env.EXPO_PUBLIC_API_URL || `http://${host}:8080/api/v1`
 ).replace(/\/$/, "");
+
+export function getWebOrigin(): string {
+  const explicit = process.env.EXPO_PUBLIC_WEB_URL?.trim();
+  if (explicit) return explicit.replace(/\/$/, "");
+  const turnstile = process.env.EXPO_PUBLIC_TURNSTILE_URL?.trim();
+  if (turnstile) {
+    try {
+      return new URL(turnstile).origin;
+    } catch {
+      // ignore invalid URL
+    }
+  }
+  return base.replace(/\/api\/v1$/, "").replace(":8080", ":3000");
+}
 
 export const asset = (path?: string | null) => {
   if (!path) return "";
@@ -47,6 +62,7 @@ export async function api<T = any>(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" = "GET",
   data?: unknown,
   retry = true,
+  timeoutMs = 25000,
 ): Promise<T> {
   if (!__DEV__ && !base.startsWith("https://")) {
     throw new Error("Atur EXPO_PUBLIC_API_URL ke alamat HTTPS backend.");
@@ -55,7 +71,7 @@ export async function api<T = any>(
   const normalizedPath = path.replace(/^\//, "");
   const isMultipart = data instanceof FormData;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 25000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   const response = await fetch(`${base}/${normalizedPath}`, {
     method,
@@ -81,7 +97,7 @@ export async function api<T = any>(
     (!normalizedPath.startsWith("auth/") || normalizedPath === "auth/me")
   ) {
     await refresh();
-    return api<T>(normalizedPath, method, data, false);
+    return api<T>(normalizedPath, method, data, false, timeoutMs);
   }
 
   const result = await response.json().catch(() => ({}));
@@ -134,6 +150,145 @@ export async function list<T>(path: string): Promise<T[]> {
     if (e instanceof Failure && e.status === 404) return [];
     throw e;
   }
+}
+
+function detectImageSpecFromBytes(
+  bytes: Uint8Array,
+): { mime: string; ext: string } | null {
+  if (
+    bytes.length >= 4 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
+    return { mime: "image/png", ext: ".png" };
+  }
+  if (
+    bytes.length >= 3 &&
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff
+  ) {
+    return { mime: "image/jpeg", ext: ".jpg" };
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return { mime: "image/webp", ext: ".webp" };
+  }
+  return null;
+}
+
+export async function appendFileToFormData(
+  formData: FormData,
+  fieldName: string,
+  options: {
+    uri: string;
+    name?: string | null;
+    mimeType?: string | null;
+    webFile?: Blob | null;
+    detectImageType?: boolean;
+    maxBytes?: number;
+  },
+): Promise<void> {
+  const {
+    uri,
+    name,
+    mimeType,
+    webFile,
+    detectImageType = false,
+    maxBytes,
+  } = options;
+
+  const cleanBaseName =
+    (name || "file")
+      .replace(/\.[^.]+$/, "")
+      .replace(/[^a-zA-Z0-9_-]/g, "") || "file";
+
+  if (Platform.OS === "web") {
+    const blob = webFile ?? (await (await fetch(uri)).blob());
+    if (maxBytes && blob.size > maxBytes) {
+      throw new Error(
+        `Ukuran file maksimal ${Math.round(maxBytes / (1024 * 1024))}MB.`,
+      );
+    }
+    let finalName = name || cleanBaseName;
+    if (detectImageType) {
+      const head = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+      const detected = detectImageSpecFromBytes(head);
+      const ext =
+        detected?.ext ??
+        (blob.type === "image/png"
+          ? ".png"
+          : blob.type === "image/webp"
+            ? ".webp"
+            : ".jpg");
+      finalName = `${cleanBaseName}${ext}`;
+    }
+    formData.append(fieldName, blob, finalName);
+    return;
+  }
+
+  let bytes: Uint8Array;
+  try {
+    const expoFile = new ExpoFile(uri);
+    bytes = await expoFile.bytes();
+  } catch {
+    const res = await fetch(uri);
+    bytes = new Uint8Array(await res.arrayBuffer());
+  }
+
+  if (bytes.byteLength === 0) {
+    throw new Error("File kosong atau tidak dapat dibaca.");
+  }
+  if (maxBytes && bytes.byteLength > maxBytes) {
+    throw new Error(
+      `Ukuran file maksimal ${Math.round(maxBytes / (1024 * 1024))}MB.`,
+    );
+  }
+
+  let finalMime = mimeType || "application/octet-stream";
+  let finalName = name || cleanBaseName;
+
+  if (detectImageType) {
+    const detected = detectImageSpecFromBytes(bytes);
+    if (detected) {
+      finalMime = detected.mime;
+      finalName = `${cleanBaseName}${detected.ext}`;
+    } else {
+      const lower = finalMime.toLowerCase();
+      const ext =
+        lower === "image/png"
+          ? ".png"
+          : lower === "image/webp"
+            ? ".webp"
+            : ".jpg";
+      finalMime =
+        ext === ".png"
+          ? "image/png"
+          : ext === ".webp"
+            ? "image/webp"
+            : "image/jpeg";
+      finalName = `${cleanBaseName}${ext}`;
+    }
+  }
+
+  // Expo SDK 58 WinterCG convertFormDataAsync expects `{ name, type, bytes() }` (not `{ uri }`).
+  const part = {
+    name: finalName,
+    type: finalMime,
+    bytes: async () => bytes,
+  };
+  formData.append(fieldName, part as unknown as Blob);
 }
 
 export function getErrorMessage(

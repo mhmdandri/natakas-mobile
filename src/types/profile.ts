@@ -11,6 +11,7 @@ export type ProfileUpdatePayload = {
   bio?: string;
   birthdate?: string;
   age?: number;
+  period_start_day?: number;
   buddy_config?: string;
 };
 export type Profile = {
@@ -28,6 +29,7 @@ export type Profile = {
   created_at?: string;
   updated_at?: string;
   avatar_url?: string | null;
+  period_start_day?: number;
   buddy_config?: string | null;
 };
 export type Preferences = {

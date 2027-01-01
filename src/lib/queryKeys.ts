@@ -36,8 +36,22 @@ export const queryKeys = {
   },
   reports: {
     all: ["reports"] as const,
-    financial: (startDate?: string, endDate?: string, months = 6) =>
-      ["reports", "financial", { startDate: startDate ?? "", endDate: endDate ?? "", months }] as const,
+    financial: (
+      preset?: string,
+      startDate?: string,
+      endDate?: string,
+      months = 6,
+    ) =>
+      [
+        "reports",
+        "financial",
+        {
+          preset: preset ?? "",
+          startDate: startDate ?? "",
+          endDate: endDate ?? "",
+          months,
+        },
+      ] as const,
   },
   groups: {
     all: ["groups"] as const,
@@ -59,5 +73,14 @@ export const queryKeys = {
   },
   profile: {
     me: ["profile", "me"] as const,
+  },
+  splitBills: {
+    all: ["split-bills"] as const,
+    list: (status: "all" | "open" | "settled") =>
+      ["split-bills", "list", status] as const,
+    summary: ["split-bills", "summary"] as const,
+  },
+  assistant: {
+    suggestions: ["assistant", "suggestions"] as const,
   },
 };

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import { TopNavbar } from "@/components/layout/TopNavbar";
-import { NataHeaderBuddy } from "@/components/buddy/NataHeaderBuddy";
 import { FilterCard } from "@/components/transactions/FilterCard";
 import { TransactionMobileList } from "@/components/transactions/TransactionMobileList";
 import { TransactionDateFilterDialog } from "@/components/transactions/TransactionDateFilterDialog";
@@ -20,20 +20,74 @@ import type { Scope } from "@/types/account";
 import type { Transaction, TransactionType } from "@/types/transaction";
 
 const PAGE_SIZE = 10;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function validDate(v?: string): string | undefined {
+  if (!v || !DATE_RE.test(v)) return undefined;
+  return Number.isNaN(new Date(`${v}T00:00:00Z`).getTime()) ? undefined : v;
+}
 
 export default function TransactionsScreen() {
+  const params = useLocalSearchParams<{
+    q?: string;
+    type?: string;
+    scope?: string;
+    start_date?: string;
+    end_date?: string;
+  }>();
+
   const { user } = useAuth();
   const { openModal } = useModal();
   const { toastError, toastSuccess } = useToast();
 
-  const [filterType, setFilterType] = useState<"all" | TransactionType>("all");
-  const [filterScope, setFilterScope] = useState<"all" | Scope>("all");
-  const [searchInput, setSearchInput] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const paramKey = `${params.q ?? ""}|${params.type ?? ""}|${params.scope ?? ""}|${params.start_date ?? ""}|${params.end_date ?? ""}`;
+  const [appliedParamKey, setAppliedParamKey] = useState(paramKey);
+
+  const initialType: "all" | TransactionType =
+    params.type === "income" || params.type === "expense" ? params.type : "all";
+  const initialScope: "all" | Scope =
+    params.scope === "personal" || params.scope === "group"
+      ? params.scope
+      : "all";
+  const initialSearch = (params.q ?? "").trim();
+  const initialStart = validDate(params.start_date);
+  const initialEnd = validDate(params.end_date);
+
+  const [filterType, setFilterType] = useState<"all" | TransactionType>(
+    initialType,
+  );
+  const [filterScope, setFilterScope] = useState<"all" | Scope>(initialScope);
+  const [searchInput, setSearchInput] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
   const [dateRange, setDateRange] = useState<{ start?: string; end?: string }>(
-    {},
+    () => ({
+      ...(initialStart ? { start: initialStart } : {}),
+      ...(initialEnd ? { end: initialEnd } : {}),
+    }),
   );
   const [page, setPage] = useState(1);
+
+  // Sync incoming search params (e.g. from Nata AI quick links)
+  if (paramKey !== appliedParamKey) {
+    setAppliedParamKey(paramKey);
+    const hasIncomingParams =
+      Boolean(params.q) ||
+      Boolean(params.type) ||
+      Boolean(params.scope) ||
+      Boolean(params.start_date) ||
+      Boolean(params.end_date);
+    if (hasIncomingParams) {
+      setFilterType(initialType);
+      setFilterScope(initialScope);
+      setSearchInput(initialSearch);
+      setDebouncedSearch(initialSearch);
+      setDateRange({
+        ...(initialStart ? { start: initialStart } : {}),
+        ...(initialEnd ? { end: initialEnd } : {}),
+      });
+      setPage(1);
+    }
+  }
 
   // Filter dialog draft state
   const [showFilterModal, setShowFilterModal] = useState(false);
@@ -47,8 +101,14 @@ export default function TransactionsScreen() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedSearch(searchInput.trim());
-      setPage(1);
+      const trimmed = searchInput.trim();
+      setDebouncedSearch((prev) => {
+        if (prev !== trimmed) {
+          setPage(1);
+          return trimmed;
+        }
+        return prev;
+      });
     }, 300);
     return () => clearTimeout(timer);
   }, [searchInput]);
@@ -71,10 +131,17 @@ export default function TransactionsScreen() {
     total_pages: transactions.length > 0 ? 1 : 0,
   };
 
+  // Auto-clamp page if deletions leave current page beyond total_pages
+  const clampedPage =
+    pagination.total_pages > 0 && page > pagination.total_pages
+      ? pagination.total_pages
+      : page;
+  if (clampedPage !== page && !txQuery.isFetching) {
+    setPage(clampedPage);
+  }
+
   const isDateRangeInvalid =
-    draftStart.length > 0 &&
-    draftEnd.length > 0 &&
-    draftEnd < draftStart;
+    draftStart.length > 0 && draftEnd.length > 0 && draftEnd < draftStart;
 
   const hasActiveModalFilter =
     filterScope !== "all" || Boolean(dateRange.start || dateRange.end);
@@ -128,12 +195,13 @@ export default function TransactionsScreen() {
     }
   };
 
+  const isRefreshing = txQuery.isFetching && !txQuery.isLoading;
+
   return (
     <View className="flex-1 bg-background">
       <TopNavbar
         title="Transaksi"
         description="Kelola dan pantau semua transaksi keuanganmu"
-        centerNode={<NataHeaderBuddy />}
       />
 
       <ScrollView
@@ -166,7 +234,10 @@ export default function TransactionsScreen() {
           }}
           onOpenAdvancedFilter={openFilterModal}
           hasActiveModalFilter={hasActiveModalFilter}
-          isRefreshing={txQuery.isFetching && !txQuery.isLoading}
+          periodLabel={txQuery.data?.period?.label}
+          isDisabled={txQuery.isLoading || isRefreshing}
+          isSearchDisabled={txQuery.isLoading}
+          isRefreshing={isRefreshing}
         />
 
         {txQuery.isError && !txQuery.isLoading && (
@@ -191,9 +262,10 @@ export default function TransactionsScreen() {
             isActionDisabled={deleteMutation.isPending}
             hasActiveFilter={hasActiveFilter}
             onResetFilters={handleResetAllFilters}
-            onEdit={(tx) =>
-              openModal("editTransaction", { transaction: tx })
+            onAddTransaction={() =>
+              openModal("transaction", { type: "expense", scope: "personal" })
             }
+            onEdit={(tx) => openModal("editTransaction", { transaction: tx })}
             onDelete={(tx) => setDeletingTx(tx)}
           />
 
@@ -222,6 +294,7 @@ export default function TransactionsScreen() {
         onReset={handleResetDateFilter}
         isRangeInvalid={isDateRangeInvalid}
         isRefreshing={txQuery.isFetching}
+        periodStartDay={user?.userProfile?.periodStartDay ?? 1}
       />
 
       <DialogDelete

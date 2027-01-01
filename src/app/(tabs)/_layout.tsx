@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { Tabs, router, usePathname } from "expo-router";
 import { CreditCard, Users } from "lucide-react-native";
@@ -15,6 +15,7 @@ import { AddGroupModal } from "@/components/groups/AddGroupModal";
 import { AcceptTokenModal } from "@/components/groups/AcceptTokenModal";
 import { useModal } from "@/providers/ModalProvider";
 import { useToast } from "@/providers/ToastProvider";
+import { useAssistant } from "@/providers/AssistantProvider";
 import {
   useAcceptInvitation,
   useCreateGroup,
@@ -27,7 +28,13 @@ export default function TabsLayout() {
   const pathname = usePathname();
   const { isOpen, openModal, closeModal, payloads } = useModal();
   const { toastError, toastSuccess } = useToast();
+  const { setFabMenuOpen } = useAssistant();
   const [fabOpen, setFabOpen] = useState(false);
+
+  useEffect(() => {
+    setFabMenuOpen(fabOpen);
+    return () => setFabMenuOpen(false);
+  }, [fabOpen, setFabMenuOpen]);
 
   const createGroup = useCreateGroup();
   const acceptInvitation = useAcceptInvitation();
@@ -97,9 +104,11 @@ export default function TabsLayout() {
       >
         <Tabs.Screen name="index" options={{ title: "Home" }} />
         <Tabs.Screen name="transactions" options={{ title: "Transaksi" }} />
+        <Tabs.Screen name="assistant" options={{ title: "Nata AI" }} />
         <Tabs.Screen name="accounts" options={{ title: "Rekening" }} />
         <Tabs.Screen name="reports" options={{ title: "Laporan" }} />
         <Tabs.Screen name="groups" options={{ title: "Grup" }} />
+        <Tabs.Screen name="split-bills" options={{ title: "Split Bill" }} />
       </Tabs>
 
       {showFab && fabOptions.length > 0 && (

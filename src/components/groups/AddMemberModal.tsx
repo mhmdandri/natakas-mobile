@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/Input";
 import { SelectField } from "@/components/ui/SelectModal";
 import { usePreferences } from "@/providers/PreferencesProvider";
 import { useToast } from "@/providers/ToastProvider";
+import { getWebOrigin } from "@/lib/api";
 import type { GroupInvitation } from "@/types/group";
 
 export type CreatedInvitationResult = {
@@ -49,13 +50,13 @@ export function AddMemberModal({
   const [role, setRole] = useState<"admin" | "member">("member");
   const [createdResult, setCreatedResult] =
     useState<CreatedInvitationResult | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedField, setCopiedField] = useState<"link" | "token" | null>(null);
 
   const resetAndClose = () => {
     setEmail("");
     setRole("member");
     setCreatedResult(null);
-    setCopied(false);
+    setCopiedField(null);
     onClose();
   };
 
@@ -68,15 +69,22 @@ export function AddMemberModal({
     }
   };
 
-  const handleCopyToken = async (token: string) => {
-    await Clipboard.setStringAsync(token);
-    setCopied(true);
-    toastSuccess("Token undangan disalin");
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopy = async (
+    value: string,
+    field: "link" | "token",
+    message: string,
+  ) => {
+    await Clipboard.setStringAsync(value);
+    setCopiedField(field);
+    toastSuccess(message);
+    setTimeout(() => setCopiedField(null), 2000);
   };
 
   const mutedColor = isDark ? "#a1a1aa" : "#71717a";
   const createdInvitation = createdResult?.invitation ?? null;
+  const inviteLink = createdInvitation
+    ? `${getWebOrigin()}/dashboard/groups?accept_token=${encodeURIComponent(createdInvitation.token)}&group_id=${encodeURIComponent(createdInvitation.group_id)}`
+    : "";
 
   return (
     <Modal
@@ -134,6 +142,33 @@ export function AddMemberModal({
 
               <View className="gap-1.5">
                 <Text className="text-xs text-muted-foreground">
+                  Link Undangan
+                </Text>
+                <View className="flex-row gap-2">
+                  <Input
+                    value={inviteLink}
+                    editable={false}
+                    className="flex-1 text-xs"
+                  />
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onPress={() =>
+                      void handleCopy(inviteLink, "link", "Link undangan disalin")
+                    }
+                    className="h-11 w-11"
+                  >
+                    {copiedField === "link" ? (
+                      <Check size={16} color="#059669" />
+                    ) : (
+                      <Copy size={16} color={mutedColor} />
+                    )}
+                  </Button>
+                </View>
+              </View>
+
+              <View className="gap-1.5">
+                <Text className="text-xs text-muted-foreground">
                   Token Undangan
                 </Text>
                 <View className="flex-row gap-2">
@@ -145,10 +180,16 @@ export function AddMemberModal({
                   <Button
                     variant="outline"
                     size="icon"
-                    onPress={() => void handleCopyToken(createdInvitation.token)}
+                    onPress={() =>
+                      void handleCopy(
+                        createdInvitation.token,
+                        "token",
+                        "Token undangan disalin",
+                      )
+                    }
                     className="h-11 w-11"
                   >
-                    {copied ? (
+                    {copiedField === "token" ? (
                       <Check size={16} color="#059669" />
                     ) : (
                       <Copy size={16} color={mutedColor} />
@@ -156,6 +197,11 @@ export function AddMemberModal({
                   </Button>
                 </View>
               </View>
+
+              <Text className="text-[11px] text-muted-foreground">
+                Penerima yang sudah memiliki akun juga dapat langsung menerimanya
+                di menu Notifikasi atau Grup saat login.
+              </Text>
 
               <Button label="Selesai" onPress={resetAndClose} />
             </View>

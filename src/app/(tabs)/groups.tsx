@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import {
@@ -39,12 +39,32 @@ import {
 import { getErrorMessage } from "@/lib/api";
 
 export default function GroupsScreen() {
+  const params = useLocalSearchParams<{
+    accept_token?: string;
+    group_id?: string;
+  }>();
   const { user } = useAuth();
   const { openModal } = useModal();
   const { isDark } = usePreferences();
   const { toastError, toastSuccess } = useToast();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const handledTokenRef = useRef<string | null>(null);
+
+  const acceptTokenParam =
+    typeof params.accept_token === "string" ? params.accept_token.trim() : "";
+  const groupIdParam =
+    typeof params.group_id === "string" ? params.group_id.trim() : "";
+
+  useEffect(() => {
+    if (!acceptTokenParam) return;
+    if (handledTokenRef.current === acceptTokenParam) return;
+    handledTokenRef.current = acceptTokenParam;
+    openModal("joinGroup", {
+      initialToken: acceptTokenParam,
+      initialGroupId: groupIdParam || undefined,
+    });
+  }, [acceptTokenParam, groupIdParam, openModal]);
 
   const groupsQuery = useUserGroups(user?.data?.id);
   const pendingInvitationsQuery = usePendingInvitations(Boolean(user?.data?.id));
@@ -167,7 +187,9 @@ export default function GroupsScreen() {
                           {inv.group_name}
                         </Text>
                         <Badge variant="outline">{inv.group_type}</Badge>
-                        <Badge variant="secondary">{inv.role}</Badge>
+                        <Badge variant="secondary">
+                          {inv.role.charAt(0).toUpperCase() + inv.role.slice(1)}
+                        </Badge>
                       </View>
                       <Text className="text-xs text-muted-foreground">
                         Diundang oleh {inv.inviter_name}

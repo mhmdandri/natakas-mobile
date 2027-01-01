@@ -354,7 +354,11 @@ export default function GroupDetailScreen() {
           group ? (
             <View className="flex-row flex-wrap items-center gap-1.5">
               {group.type ? <Badge variant="outline">{group.type}</Badge> : null}
-              {myRole ? <Badge variant="secondary">{myRole}</Badge> : null}
+              {myRole ? (
+                <Badge variant="secondary">
+                  {myRole.charAt(0).toUpperCase() + myRole.slice(1)}
+                </Badge>
+              ) : null}
             </View>
           ) : undefined
         }
@@ -488,6 +492,7 @@ export default function GroupDetailScreen() {
               title="Pengeluaran Grup per Kategori"
               currency={primaryCurrency}
               emptyTitle="Belum ada pengeluaran pada periode ini"
+              isLoading={txQuery.isFetching && !txSummary}
             />
 
             {/* Group Transactions Card */}
@@ -689,14 +694,26 @@ export default function GroupDetailScreen() {
         <AddGroupModal
           open={showEditGroup}
           mode="edit"
-          initialData={{ name: group.name, type: group.type }}
+          initialData={{
+            name: group.name,
+            type: group.type,
+            period_start_day: group.period_start_day ?? 1,
+          }}
           onClose={() => setShowEditGroup(false)}
           isLoading={updateGroup.isPending}
           onSubmit={async (payload) => {
             try {
+              const prevStartDay = group.period_start_day ?? 1;
               await updateGroup.mutateAsync({ id: groupId, payload });
               toastSuccess("Grup berhasil diperbarui");
               setShowEditGroup(false);
+              if (
+                payload.period_start_day &&
+                payload.period_start_day !== prevStartDay
+              ) {
+                setDateRange({});
+                setPage(1);
+              }
               return true;
             } catch (e) {
               toastError(getErrorMessage(e, "Gagal memperbarui grup."));

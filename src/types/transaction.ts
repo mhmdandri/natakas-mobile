@@ -1,6 +1,7 @@
 import type { Scope } from "./account";
 import type { CategoryMini } from "./category";
 import type { CategoryExpensePoint } from "./dashboard";
+import type { PeriodInfo } from "@/lib/periodHelpers";
 export type TransactionType = "income" | "expense";
 
 export type TransactionLine = {
@@ -53,6 +54,7 @@ export type TransactionPagination = {
 export type TransactionListResponse = {
   summary: TransactionSummary;
   pagination?: TransactionPagination;
+  period?: PeriodInfo;
   data: Transaction[];
 };
 export type TransactionPayload = {

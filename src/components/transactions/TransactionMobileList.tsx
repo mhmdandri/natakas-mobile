@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from "react-native";
-import { Edit, RotateCcw, ReceiptText, Trash2 } from "lucide-react-native";
+import { Edit, Plus, ReceiptText, RotateCcw, Trash2 } from "lucide-react-native";
 import type { Transaction } from "@/types/transaction";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -14,6 +14,7 @@ type TransactionMobileListProps = {
   isActionDisabled?: boolean;
   hasActiveFilter?: boolean;
   onResetFilters?: () => void;
+  onAddTransaction?: () => void;
   memberNameByUserId?: Record<string, string>;
 };
 
@@ -25,6 +26,7 @@ export function TransactionMobileList({
   isActionDisabled = false,
   hasActiveFilter = false,
   onResetFilters,
+  onAddTransaction,
   memberNameByUserId,
 }: TransactionMobileListProps) {
   const { isDark } = usePreferences();
@@ -64,15 +66,15 @@ export function TransactionMobileList({
         <ReceiptText size={36} color={mutedColor} style={{ opacity: 0.45 }} />
         <Text className="mt-2.5 text-sm font-medium text-foreground">
           {hasActiveFilter
-            ? "Tidak ada transaksi yang cocok"
+            ? "Transaksi tidak ditemukan"
             : "Belum ada transaksi"}
         </Text>
         <Text className="mt-1 text-center text-xs text-muted-foreground">
           {hasActiveFilter
-            ? "Coba ubah filter atau kata kunci pencarian Anda."
-            : "Tekan tombol + di kanan bawah untuk mencatat transaksi pertama."}
+            ? "Tidak ada transaksi yang cocok dengan pencarian atau filter yang dipilih."
+            : "Mulai catat transaksi pertamamu sekarang."}
         </Text>
-        {hasActiveFilter && onResetFilters && (
+        {hasActiveFilter && onResetFilters ? (
           <Button
             variant="outline"
             size="sm"
@@ -81,10 +83,17 @@ export function TransactionMobileList({
           >
             <RotateCcw size={14} color={isDark ? "#fafafa" : "#18181b"} />
             <Text className="text-xs font-medium text-foreground">
-              Reset Filter
+              Reset Pencarian &amp; Filter
             </Text>
           </Button>
-        )}
+        ) : !hasActiveFilter && onAddTransaction ? (
+          <Button size="sm" onPress={onAddTransaction} className="mt-4">
+            <Plus size={14} color="#ffffff" />
+            <Text className="text-xs font-medium text-white">
+              Tambah Transaksi
+            </Text>
+          </Button>
+        ) : null}
       </View>
     );
   }

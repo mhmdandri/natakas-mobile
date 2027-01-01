@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  ArrowRight,
   Calendar,
   Edit,
   Search,
@@ -33,6 +34,7 @@ type CategoryTransactionsDialogProps = {
   currency: string;
   periodLabel: string;
   memberNameById?: Map<string, string>;
+  onNavigateDetail?: () => void;
   onEdit?: (tx: Transaction) => void;
   onDelete?: (tx: Transaction) => void;
   isActionDisabled?: boolean;
@@ -53,6 +55,7 @@ export function CategoryTransactionsDialog({
   currency,
   periodLabel,
   memberNameById,
+  onNavigateDetail,
   onEdit,
   onDelete,
   isActionDisabled = false,
@@ -154,7 +157,8 @@ export function CategoryTransactionsDialog({
                     </Text>
                     <Text className="text-xs text-muted-foreground">
                       {category.transaction_count} transaksi •{" "}
-                      {category.percentage}%
+                      {category.percentage}% dari total{" "}
+                      {isIncome ? "pemasukan" : "pengeluaran"}
                     </Text>
                   </View>
                   <Text
@@ -317,8 +321,24 @@ export function CategoryTransactionsDialog({
                 )}
               </ScrollView>
 
-              <View className="border-t border-border/70 px-5 pt-3">
-                <Button variant="outline" label="Tutup" onPress={handleClose} />
+              <View className="flex-row items-center justify-between gap-3 border-t border-border/70 px-5 pt-3">
+                {onNavigateDetail ? (
+                  <Pressable
+                    onPress={onNavigateDetail}
+                    className="flex-row items-center gap-1 active:opacity-75"
+                  >
+                    <Text className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                      Lihat semua transaksi
+                    </Text>
+                    <ArrowRight
+                      size={14}
+                      color={isDark ? "#34d399" : "#059669"}
+                    />
+                  </Pressable>
+                ) : (
+                  <View />
+                )}
+                <Button variant="outline" size="sm" label="Tutup" onPress={handleClose} />
               </View>
             </>
           )}

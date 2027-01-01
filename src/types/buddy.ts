@@ -16,6 +16,29 @@ export type BuddyReactionId =
   | "angry"
   | null;
 
+export type BuddyIdleMicroId =
+  | "blink"
+  | "wink"
+  | "hop"
+  | "tilt"
+  | "peek"
+  | "wave"
+  | "dance"
+  | "squish"
+  | "yawn"
+  | "sigh"
+  | "sparkle-eyes"
+  | null;
+
+export const BUDDY_MOOD_MICRO_POOLS: Record<BuddyMoodId, BuddyIdleMicroId[]> = {
+  idle: ["blink", "wave", "tilt", "peek", "squish"],
+  happy: ["sparkle-eyes", "wink", "hop", "dance", "blink"],
+  balanced: ["blink", "tilt", "wave", "squish", "wink"],
+  worried: ["blink", "sigh", "tilt", "peek"],
+  alert: ["blink", "sigh", "tilt"],
+  sleepy: ["yawn", "sigh"],
+};
+
 export type BuddyBodyColorId = "cream" | "mint" | "sky" | "peach" | "lavender";
 export type BuddyAccentColorId =
   | "emerald"
@@ -146,6 +169,7 @@ export const BUDDY_MOOD_META: Record<
     label: string;
     tag: string;
     color: string;
+    glow: string;
     defaultMessage: string;
   }
 > = {
@@ -153,36 +177,42 @@ export const BUDDY_MOOD_META: Record<
     label: "Idle",
     tag: "Belum Ada Data",
     color: "#6b9080",
+    glow: "rgba(107, 144, 128, 0.35)",
     defaultMessage: "Halo! Belum ada transaksi bulan ini, yuk catat pertamamu.",
   },
   happy: {
     label: "Hemat",
     tag: "Keuangan Sehat",
     color: "#10b981",
+    glow: "rgba(16, 185, 129, 0.38)",
     defaultMessage: "Mantap! Pengeluaranmu masih aman banget bulan ini.",
   },
   balanced: {
     label: "Seimbang",
     tag: "Arus Kas Stabil",
     color: "#38bdf8",
+    glow: "rgba(56, 189, 248, 0.35)",
     defaultMessage: "Sip, arus kas bulan ini cukup seimbang. Pertahankan ya!",
   },
   worried: {
     label: "Waspada",
     tag: "Perlu Diperhatikan",
     color: "#e6a84c",
+    glow: "rgba(230, 168, 76, 0.35)",
     defaultMessage: "Pengeluaran sudah mendekati pemasukan. Yuk kita atur pelan-pelan!",
   },
   alert: {
     label: "Over Budget",
     tag: "Yuk Evaluasi",
     color: "#e5837a",
+    glow: "rgba(229, 131, 122, 0.35)",
     defaultMessage: "Tenang, nggak apa-apa. Kita evaluasi bareng pengeluaran bulan ini ya!",
   },
   sleepy: {
     label: "Tidur",
     tag: "Mode Malam",
     color: "#818cf8",
+    glow: "rgba(129, 140, 248, 0.35)",
     defaultMessage: "zZz... Nata lagi istirahat malam. Sentuh untuk bangunin ya!",
   },
 };

@@ -54,18 +54,33 @@ function toPieData(
       name: item.name,
       value: item.amount,
       color: item.color || "#6b7280",
+      icon: item.icon || "Circle",
     }));
   }
-  const top = items.slice(0, maxItems).map((item) => ({
-    name: item.name,
-    value: item.amount,
-    color: item.color || "#6b7280",
-  }));
+  const top: CategoryExpenseChartItem[] = items
+    .slice(0, maxItems)
+    .map((item) => ({
+      name: item.name,
+      value: item.amount,
+      color: item.color || "#6b7280",
+      icon: item.icon || "Circle",
+    }));
   const otherTotal = items
     .slice(maxItems)
     .reduce((sum, item) => sum + item.amount, 0);
   if (otherTotal > 0) {
-    top.push({ name: "Lainnya", value: otherTotal, color: "#6b7280" });
+    top.push({
+      name: "Lainnya",
+      value: otherTotal,
+      color: "#6b7280",
+      icon: "MoreHorizontal",
+      children: items.slice(maxItems).map((item) => ({
+        name: item.name,
+        value: item.amount,
+        color: item.color || "#6b7280",
+        icon: item.icon || "Circle",
+      })),
+    });
   }
   return top;
 }
@@ -190,6 +205,14 @@ export function ReportBreakdownSection({
         currency={currency}
         periodLabel={periodLabel}
         memberNameById={memberNameById}
+        onNavigateDetail={() => {
+          setSelectedCategoryKey(null);
+          if (groupId) {
+            router.push({ pathname: "/groups/[id]", params: { id: groupId } });
+          } else {
+            router.push("/(tabs)/transactions");
+          }
+        }}
         onEdit={(tx) => setEditingTx(tx)}
         onDelete={(tx) => setDeletingTx(tx)}
         isActionDisabled={isRefreshing || deleteTx.isPending}
@@ -619,7 +642,7 @@ export function ReportBreakdownSection({
           </View>
         ) : (
           <View key="list-transactions" className="gap-2.5">
-            {report.transactions.slice(0, 15).map((tx) => {
+            {report.transactions.map((tx) => {
               const isIncome = tx.type === "income";
               const accName = tx.transaction_lines?.[0]?.account_name;
               return (

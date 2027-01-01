@@ -14,6 +14,7 @@ type FilterCardProps = {
   onClearSearch?: () => void;
   onOpenAdvancedFilter?: () => void;
   hasActiveModalFilter?: boolean;
+  periodLabel?: string | null;
   isDisabled?: boolean;
   isSearchDisabled?: boolean;
   isRefreshing?: boolean;
@@ -28,6 +29,7 @@ export function FilterCard({
   onClearSearch,
   onOpenAdvancedFilter,
   hasActiveModalFilter = false,
+  periodLabel,
   isDisabled = false,
   isSearchDisabled = false,
   isRefreshing = false,
@@ -111,16 +113,29 @@ export function FilterCard({
               disabled={isDisabled}
               className="flex-1"
             >
-              <Filter
-                size={15}
-                color={
-                  hasActiveModalFilter
-                    ? "#ffffff"
-                    : isDark
-                      ? "#fafafa"
-                      : "#18181b"
-                }
-              />
+              {isRefreshing ? (
+                <ActivityIndicator
+                  size="small"
+                  color={
+                    hasActiveModalFilter
+                      ? "#ffffff"
+                      : isDark
+                        ? "#fafafa"
+                        : "#18181b"
+                  }
+                />
+              ) : (
+                <Filter
+                  size={15}
+                  color={
+                    hasActiveModalFilter
+                      ? "#ffffff"
+                      : isDark
+                        ? "#fafafa"
+                        : "#18181b"
+                  }
+                />
+              )}
               <Text
                 className={`text-sm font-medium ${
                   hasActiveModalFilter ? "text-white" : "text-foreground"
@@ -131,6 +146,22 @@ export function FilterCard({
             </Button>
           </View>
         </View>
+
+        {periodLabel ? (
+          <View className="flex-row items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+            <View className="flex-row items-center gap-1.5">
+              {isRefreshing && (
+                <ActivityIndicator size="small" color="#059669" />
+              )}
+              <Text className="text-xs text-muted-foreground">
+                Periode aktif
+              </Text>
+            </View>
+            <Text className="text-xs font-medium text-foreground">
+              {periodLabel}
+            </Text>
+          </View>
+        ) : null}
       </View>
     </View>
   );

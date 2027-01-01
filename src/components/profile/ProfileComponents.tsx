@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   Switch,
   Text,
   View,
@@ -33,7 +34,10 @@ import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Button } from "@/components/ui/Button";
 import { Input, Textarea } from "@/components/ui/Input";
 import { SelectField } from "@/components/ui/SelectModal";
+import { PeriodStartDayPicker } from "@/components/period/PeriodStartDayPicker";
+import { normalizePeriodStartDay } from "@/lib/periodHelpers";
 import { CURRENCIES } from "@/lib/accountHelpers";
+import { useAuth } from "@/providers/AuthProvider";
 import { usePreferences, type ThemeMode } from "@/providers/PreferencesProvider";
 import { useChangePassword } from "@/hooks/useProfileMutations";
 import { useToast } from "@/providers/ToastProvider";
@@ -62,6 +66,11 @@ export function ProfileHeaderCard({
 }) {
   const { isDark } = usePreferences();
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(
+    null,
+  );
+  const avatarRef = useRef<ComponentRef<typeof View> | null>(null);
+  const pendingPickOnDismissRef = useRef(false);
 
   const first = userData.userProfile.firstName || userData.data.name;
   const last = userData.userProfile.lastName;
@@ -71,6 +80,20 @@ export function ProfileHeaderCard({
   const isAvatarBusy = isUploadingAvatar || isDeletingAvatar;
   const mutedColor = isDark ? "#a1a1aa" : "#71717a";
 
+  const handleOpenAvatarMenu = () => {
+    if (isAvatarBusy) return;
+    const node = avatarRef.current;
+    if (node && typeof node.measureInWindow === "function") {
+      node.measureInWindow((x, y, _width, height) => {
+        setMenuPos({ top: y + height + 8, left: Math.max(16, x) });
+        setAvatarMenuOpen(true);
+      });
+    } else {
+      setMenuPos({ top: 220, left: 32 });
+      setAvatarMenuOpen(true);
+    }
+  };
+
   return (
     <>
       <View className="mb-5 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
@@ -78,27 +101,33 @@ export function ProfileHeaderCard({
           colors={["#059669", "#047857"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={{ height: 112, width: "100%" }}
+          style={{ height: 128, width: "100%" }}
         />
 
         <View className="px-4 pb-4">
-          <View className="-mt-12 mb-3 self-start">
+          <View ref={avatarRef} collapsable={false} className="-mt-14 mb-3 self-start">
             <Pressable
               disabled={isAvatarBusy}
-              onPress={() => setAvatarMenuOpen(true)}
+              onPress={handleOpenAvatarMenu}
+              accessibilityLabel="Kelola foto profil"
               className="relative"
             >
-              <View className="rounded-full border-4 border-card">
+              <View className="relative overflow-hidden rounded-full border-4 border-card">
                 <UserAvatar
                   src={userData.userProfile.avatarUrl}
                   initial={initial}
-                  size={88}
+                  size={96}
                   textClassName="text-3xl"
                 />
+                {isAvatarBusy && (
+                  <View className="absolute inset-0 items-center justify-center rounded-full bg-black/45">
+                    <ActivityIndicator size="small" color="#ffffff" />
+                  </View>
+                )}
               </View>
               <View className="absolute bottom-0 right-0 h-8 w-8 items-center justify-center rounded-full border border-border bg-card shadow">
                 {isAvatarBusy ? (
-                  <ActivityIndicator size="small" color={mutedColor} />
+                  <ActivityIndicator size="small" color="#059669" />
                 ) : (
                   <Camera size={15} color={mutedColor} />
                 )}
@@ -157,7 +186,7 @@ export function ProfileHeaderCard({
               </View>
               <View className="flex-1 items-center rounded-lg bg-gray-50 p-3 dark:bg-white/5">
                 <Text className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400">
-                  {userData.summary.durationMember} bln
+                  {userData.summary.durationMember} bulan
                 </Text>
                 <Text className="text-xs text-muted-foreground">Member</Text>
               </View>
@@ -166,48 +195,67 @@ export function ProfileHeaderCard({
         </View>
       </View>
 
-      {/* Avatar Actions Sheet */}
+      {/* Avatar Dropdown anchored directly below profile photo (mirrors web DropdownMenu align="start" sideOffset={8}) */}
       <Modal
         visible={avatarMenuOpen}
         transparent
-        animationType="fade"
+        animationType="none"
+        onDismiss={() => {
+          if (pendingPickOnDismissRef.current) {
+            pendingPickOnDismissRef.current = false;
+            onPickAvatar();
+          }
+        }}
         onRequestClose={() => setAvatarMenuOpen(false)}
       >
         <Pressable
-          className="flex-1 items-center justify-center bg-black/45 px-6"
+          className="flex-1 bg-transparent"
           onPress={() => setAvatarMenuOpen(false)}
         >
-          <View className="w-full max-w-xs overflow-hidden rounded-xl border border-border bg-card shadow-xl">
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            style={
+              menuPos
+                ? { position: "absolute", top: menuPos.top, left: menuPos.left }
+                : { position: "absolute", top: 220, left: 32 }
+            }
+            className="w-44 overflow-hidden rounded-xl border border-border bg-card py-1 shadow-xl"
+          >
             <Pressable
+              disabled={isAvatarBusy}
+              onPress={() => {
+                if (Platform.OS === "ios") {
+                  pendingPickOnDismissRef.current = true;
+                  setAvatarMenuOpen(false);
+                } else {
+                  setAvatarMenuOpen(false);
+                  onPickAvatar();
+                }
+              }}
+              className="flex-row items-center gap-2.5 px-3.5 py-2.5 active:bg-muted"
+            >
+              <Camera size={16} color={mutedColor} />
+              <Text className="text-sm text-foreground">Ubah Foto</Text>
+            </Pressable>
+
+            <View className="my-1 h-px bg-border" />
+
+            <Pressable
+              disabled={!hasAvatar || isAvatarBusy}
               onPress={() => {
                 setAvatarMenuOpen(false);
-                onPickAvatar();
+                onDeleteAvatar();
               }}
-              className="flex-row items-center gap-3 px-4 py-3.5 active:bg-muted"
+              className={`flex-row items-center gap-2.5 px-3.5 py-2.5 active:bg-red-50 dark:active:bg-red-950/30 ${
+                !hasAvatar || isAvatarBusy ? "opacity-45" : ""
+              }`}
             >
-              <Camera size={17} color={mutedColor} />
-              <Text className="text-sm font-medium text-foreground">
-                Ubah Foto
+              <Trash2 size={16} color="#ef4444" />
+              <Text className="text-sm text-red-600 dark:text-red-400">
+                Hapus Foto
               </Text>
             </Pressable>
-            {hasAvatar && (
-              <>
-                <View className="h-px bg-border" />
-                <Pressable
-                  onPress={() => {
-                    setAvatarMenuOpen(false);
-                    onDeleteAvatar();
-                  }}
-                  className="flex-row items-center gap-3 px-4 py-3.5 active:bg-red-50 dark:active:bg-red-950/30"
-                >
-                  <Trash2 size={17} color="#ef4444" />
-                  <Text className="text-sm font-medium text-red-600 dark:text-red-400">
-                    Hapus Foto
-                  </Text>
-                </Pressable>
-              </>
-            )}
-          </View>
+          </Pressable>
         </Pressable>
       </Modal>
     </>
@@ -222,37 +270,43 @@ export function ProfileTabs({
   onChangeTab: (tab: ProfileTab) => void;
 }) {
   const tabs: { id: ProfileTab; label: string }[] = [
-    { id: "profile", label: "Profil" },
+    { id: "profile", label: "Informasi Profil" },
     { id: "security", label: "Keamanan" },
     { id: "preferences", label: "Preferensi" },
     { id: "buddy", label: "Nata Buddy" },
   ];
 
   return (
-    <View className="mb-5 flex-row border-b border-border">
-      {tabs.map((tab) => {
-        const active = activeTab === tab.id;
-        return (
-          <Pressable
-            key={tab.id}
-            onPress={() => onChangeTab(tab.id)}
-            className={`mr-2 border-b-2 px-3 py-2.5 ${
-              active ? "border-emerald-600" : "border-transparent"
-            }`}
-          >
-            <Text
-              className={`text-sm font-medium ${
-                active
-                  ? "text-emerald-600 dark:text-emerald-400"
-                  : "text-muted-foreground"
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      className="mb-5 border-b border-border"
+    >
+      <View className="flex-row">
+        {tabs.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <Pressable
+              key={tab.id}
+              onPress={() => onChangeTab(tab.id)}
+              className={`mr-2 border-b-2 px-3 py-2.5 ${
+                active ? "border-emerald-600" : "border-transparent"
               }`}
             >
-              {tab.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
+              <Text
+                className={`text-sm font-medium ${
+                  active
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-muted-foreground"
+                }`}
+              >
+                {tab.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </ScrollView>
   );
 }
 
@@ -394,7 +448,7 @@ export function ProfileInfoTab({
         <Button onPress={onSave} loading={isSaving} className="flex-1">
           <Save size={15} color="#ffffff" />
           <Text className="text-sm font-medium text-white">
-            {isSaving ? "Menyimpan..." : "Simpan"}
+            {isSaving ? "Menyimpan..." : "Simpan Perubahan"}
           </Text>
         </Button>
       </View>
@@ -497,9 +551,18 @@ export function ProfileSecurityTab({
   );
 }
 
-export function ProfilePreferencesTab() {
+export function ProfilePreferencesTab({
+  periodStartDay = 1,
+  isSavingPeriod = false,
+  onPeriodStartDayChange,
+}: {
+  periodStartDay?: number;
+  isSavingPeriod?: boolean;
+  onPeriodStartDayChange?: (day: number) => void;
+}) {
   const { prefs, updatePrefs, isDark } = usePreferences();
   const mutedColor = isDark ? "#a1a1aa" : "#71717a";
+  const normalizedDay = normalizePeriodStartDay(periodStartDay);
 
   const themeOptions: { id: ThemeMode; label: string; icon: typeof Sun }[] =
     [
@@ -514,6 +577,27 @@ export function ProfilePreferencesTab() {
         <Text className="text-base font-medium text-foreground">
           Pengaturan Umum
         </Text>
+
+        {onPeriodStartDayChange && (
+          <View className="gap-1.5">
+            <View className="flex-row items-center gap-1.5">
+              <Text className="text-sm font-medium text-foreground">
+                Periode Awal
+              </Text>
+              {isSavingPeriod && (
+                <ActivityIndicator size="small" color={mutedColor} />
+              )}
+            </View>
+            <Text className="text-xs text-muted-foreground">
+              Pilih periode awal tanggal
+            </Text>
+            <PeriodStartDayPicker
+              value={normalizedDay}
+              disabled={isSavingPeriod}
+              onChange={onPeriodStartDayChange}
+            />
+          </View>
+        )}
 
         <View className="gap-1.5">
           <Text className="text-sm font-medium text-foreground">Mata Uang</Text>
@@ -676,6 +760,7 @@ export function ChangePasswordModal({
   open: boolean;
   onClose: () => void;
 }) {
+  const { logout } = useAuth();
   const { isDark } = usePreferences();
   const { toastError, toastSuccess } = useToast();
   const changePwd = useChangePassword();
@@ -683,12 +768,17 @@ export function ChangePasswordModal({
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [show, setShow] = useState(false);
+  const [showOld, setShowOld] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   const reset = () => {
     setOldPassword("");
     setNewPassword("");
     setConfirmPassword("");
+    setShowOld(false);
+    setShowNew(false);
+    setShowConfirm(false);
     onClose();
   };
 
@@ -707,11 +797,17 @@ export function ChangePasswordModal({
       return;
     }
     try {
-      await changePwd.mutateAsync({
+      const res = await changePwd.mutateAsync({
         old_password: oldPassword,
         new_password: newPassword,
         confirm_password: confirmPassword,
       });
+      if (res?.reauth_required) {
+        toastSuccess("Password berhasil diubah. Silakan masuk kembali.");
+        reset();
+        await logout();
+        return;
+      }
       toastSuccess("Password berhasil diperbarui");
       reset();
     } catch (e) {
@@ -752,57 +848,84 @@ export function ChangePasswordModal({
           <View className="gap-3.5">
             <View className="gap-1.5">
               <Text className="text-xs text-muted-foreground">
-                Password Lama
+                Password Saat Ini
               </Text>
-              <Input
-                value={oldPassword}
-                onChangeText={setOldPassword}
-                secureTextEntry={!show}
-                autoCapitalize="none"
-                placeholder="Masukkan password lama"
-                editable={!changePwd.isPending}
-              />
+              <View className="relative justify-center">
+                <Input
+                  value={oldPassword}
+                  onChangeText={setOldPassword}
+                  secureTextEntry={!showOld}
+                  autoCapitalize="none"
+                  editable={!changePwd.isPending}
+                  className="pr-10"
+                />
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => setShowOld((v) => !v)}
+                  className="absolute right-3"
+                >
+                  {showOld ? (
+                    <EyeOff size={16} color={mutedColor} />
+                  ) : (
+                    <Eye size={16} color={mutedColor} />
+                  )}
+                </Pressable>
+              </View>
             </View>
+
             <View className="gap-1.5">
               <Text className="text-xs text-muted-foreground">
                 Password Baru
               </Text>
-              <Input
-                value={newPassword}
-                onChangeText={setNewPassword}
-                secureTextEntry={!show}
-                autoCapitalize="none"
-                placeholder="Minimal 6 karakter"
-                editable={!changePwd.isPending}
-              />
+              <View className="relative justify-center">
+                <Input
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                  secureTextEntry={!showNew}
+                  autoCapitalize="none"
+                  editable={!changePwd.isPending}
+                  className="pr-10"
+                />
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => setShowNew((v) => !v)}
+                  className="absolute right-3"
+                >
+                  {showNew ? (
+                    <EyeOff size={16} color={mutedColor} />
+                  ) : (
+                    <Eye size={16} color={mutedColor} />
+                  )}
+                </Pressable>
+              </View>
             </View>
+
             <View className="gap-1.5">
               <Text className="text-xs text-muted-foreground">
                 Konfirmasi Password Baru
               </Text>
-              <Input
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-                secureTextEntry={!show}
-                autoCapitalize="none"
-                placeholder="Ulangi password baru"
-                editable={!changePwd.isPending}
-              />
+              <View className="relative justify-center">
+                <Input
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  secureTextEntry={!showConfirm}
+                  autoCapitalize="none"
+                  editable={!changePwd.isPending}
+                  className="pr-10"
+                />
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => setShowConfirm((v) => !v)}
+                  className="absolute right-3"
+                >
+                  {showConfirm ? (
+                    <EyeOff size={16} color={mutedColor} />
+                  ) : (
+                    <Eye size={16} color={mutedColor} />
+                  )}
+                </Pressable>
+              </View>
             </View>
-
-            <Pressable
-              onPress={() => setShow(!show)}
-              className="flex-row items-center gap-2 self-start py-1"
-            >
-              {show ? (
-                <EyeOff size={15} color={mutedColor} />
-              ) : (
-                <Eye size={15} color={mutedColor} />
-              )}
-              <Text className="text-xs text-muted-foreground">
-                {show ? "Sembunyikan password" : "Tampilkan password"}
-              </Text>
-            </Pressable>
 
             <View className="flex-row gap-2.5 pt-2">
               <Button
@@ -813,7 +936,7 @@ export function ChangePasswordModal({
                 className="flex-1"
               />
               <Button
-                label="Simpan"
+                label="Ubah Password"
                 onPress={() => void handleSubmit()}
                 loading={changePwd.isPending}
                 className="flex-1"

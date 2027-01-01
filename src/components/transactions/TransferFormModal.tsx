@@ -286,6 +286,8 @@ function TransferFormBody({
           type: "transfer",
           tag: "Transfer Berhasil",
           message: `Transfer Rp${shortAmount} antar rekening berhasil dicatat!`,
+          burstType: "transfer",
+          burstLabel: `Rp${shortAmount}`,
           durationMs: 3600,
         });
         toastSuccess("Transfer berhasil");

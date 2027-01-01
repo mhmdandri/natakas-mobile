@@ -8,8 +8,13 @@ export function useUpdateProfile() {
   return useMutation({
     mutationFn: (payload: ProfileUpdatePayload) =>
       api<{ data: Profile }>("profile", "PUT", payload),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       void qc.invalidateQueries({ queryKey: queryKeys.auth.me });
+      if (variables.period_start_day !== undefined) {
+        void qc.invalidateQueries({ queryKey: queryKeys.dashboard.all });
+        void qc.invalidateQueries({ queryKey: queryKeys.transactions.all });
+        void qc.invalidateQueries({ queryKey: queryKeys.reports.all });
+      }
     },
   });
 }
@@ -41,6 +46,11 @@ export function useChangePassword() {
       old_password: string;
       new_password: string;
       confirm_password: string;
-    }) => api("users/password", "PUT", payload),
+    }) =>
+      api<{ message?: string; reauth_required?: boolean }>(
+        "users/password",
+        "PUT",
+        payload,
+      ),
   });
 }

@@ -3,6 +3,7 @@ import { X } from "lucide-react-native";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { SelectField } from "@/components/ui/SelectModal";
+import { computePeriodPreview } from "@/lib/periodHelpers";
 import { usePreferences } from "@/providers/PreferencesProvider";
 import type { Scope } from "@/types/account";
 
@@ -19,11 +20,8 @@ type TransactionDateFilterDialogProps = {
   onReset: () => void;
   isRangeInvalid: boolean;
   isRefreshing?: boolean;
+  periodStartDay?: number;
 };
-
-const pad2 = (n: number) => String(n).padStart(2, "0");
-const formatDateInput = (d: Date) =>
-  `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
 export function TransactionDateFilterDialog({
   open,
@@ -38,19 +36,15 @@ export function TransactionDateFilterDialog({
   onReset,
   isRangeInvalid,
   isRefreshing = false,
+  periodStartDay = 1,
 }: TransactionDateFilterDialogProps) {
   const { isDark } = usePreferences();
   const showScope = Boolean(onScopeChange);
 
-  const applyQuick = (monthsBack: number) => {
-    const now = new Date();
-    const start = new Date(now.getFullYear(), now.getMonth() - monthsBack, 1);
-    const end =
-      monthsBack === 0
-        ? new Date(now.getFullYear(), now.getMonth() + 1, 0)
-        : new Date(now.getFullYear(), now.getMonth() - monthsBack + 1, 0);
-    onStartDateChange(formatDateInput(start));
-    onEndDateChange(formatDateInput(end));
+  const applyQuick = (offset: number) => {
+    const preview = computePeriodPreview(periodStartDay, new Date(), offset);
+    onStartDateChange(preview.start_date);
+    onEndDateChange(preview.end_date);
   };
 
   return (
@@ -108,15 +102,15 @@ export function TransactionDateFilterDialog({
               <Button
                 variant="outline"
                 size="sm"
-                label="Bulan Ini"
+                label="Periode Ini"
                 onPress={() => applyQuick(0)}
                 className="flex-1"
               />
               <Button
                 variant="outline"
                 size="sm"
-                label="Bulan Lalu"
-                onPress={() => applyQuick(1)}
+                label="Periode Lalu"
+                onPress={() => applyQuick(-1)}
                 className="flex-1"
               />
             </View>
@@ -156,13 +150,22 @@ export function TransactionDateFilterDialog({
 
           <View className="mt-5 flex-row gap-2">
             <Button
+              variant="ghost"
+              size="sm"
+              label="Batal"
+              onPress={onClose}
+              disabled={isRefreshing}
+            />
+            <Button
               variant="outline"
+              size="sm"
               label="Reset"
               onPress={onReset}
               disabled={isRefreshing}
               className="flex-1"
             />
             <Button
+              size="sm"
               label="Terapkan"
               onPress={onApply}
               disabled={isRefreshing || isRangeInvalid}

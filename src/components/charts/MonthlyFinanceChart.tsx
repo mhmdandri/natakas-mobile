@@ -20,12 +20,18 @@ type MonthlyFinanceChartProps = {
   isLoading?: boolean;
 };
 
-function formatShortAxis(value: number): string {
-  if (value === 0) return "0";
-  if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(1)}M`;
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}jt`;
-  if (value >= 1_000) return `${Math.round(value / 1_000)}rb`;
-  return String(Math.round(value));
+function formatCompactAxis(value: number): string {
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000_000) {
+    return `${(value / 1_000_000_000).toFixed(abs % 1_000_000_000 === 0 ? 0 : 1)}M`;
+  }
+  if (abs >= 1_000_000) {
+    return `${(value / 1_000_000).toFixed(abs % 1_000_000 === 0 ? 0 : 1)}jt`;
+  }
+  if (abs >= 1_000) {
+    return `${Math.round(value / 1_000)}rb`;
+  }
+  return `${Math.round(value)}`;
 }
 
 export function MonthlyFinanceChart({
@@ -41,7 +47,7 @@ export function MonthlyFinanceChart({
 
   const hasActivity = data.some((d) => d.income > 0 || d.expense > 0);
   const axisColor = isDark ? "#a1a1aa" : "#71717a";
-  const gridColor = isDark ? "rgba(255,255,255,0.08)" : "#e4e4e7";
+  const gridColor = isDark ? "rgba(255,255,255,0.1)" : "#e4e4e7";
 
   const handleLayout = (e: LayoutChangeEvent) => {
     const w = Math.floor(e.nativeEvent.layout.width);
@@ -52,22 +58,25 @@ export function MonthlyFinanceChart({
     1,
     ...data.flatMap((d) => [d.income ?? 0, d.expense ?? 0]),
   );
-  const paddingLeft = 40;
+  const paddingLeft = 44;
   const paddingRight = 8;
-  const paddingTop = 12;
+  const paddingTop = 10;
   const paddingBottom = 26;
   const plotWidth = Math.max(100, chartWidth - paddingLeft - paddingRight);
   const plotHeight = Math.max(100, height - paddingTop - paddingBottom);
   const groupWidth = data.length > 0 ? plotWidth / data.length : plotWidth;
-  const barWidth = Math.min(18, Math.max(7, groupWidth * 0.28));
-  const barGap = 3;
+  const barWidth = Math.min(20, Math.max(7, groupWidth * 0.28));
+  const barGap = 4;
 
   const activePoint =
-    selectedIndex !== null ? data[selectedIndex] ?? null : null;
+    selectedIndex !== null ? (data[selectedIndex] ?? null) : null;
+  const activeNet = activePoint
+    ? activePoint.income - activePoint.expense
+    : 0;
 
   return (
     <View className="rounded-xl border border-border bg-card p-4 shadow-sm">
-      <Text className="mb-3 text-base font-medium text-foreground">
+      <Text className="mb-4 text-base font-medium text-foreground">
         {title}
       </Text>
 
@@ -81,11 +90,11 @@ export function MonthlyFinanceChart({
               >
                 <Skeleton
                   style={{ height: `${pct}%` }}
-                  className="flex-1 rounded-t"
+                  className="flex-1 rounded-t-lg"
                 />
                 <Skeleton
                   style={{ height: `${Math.max(20, pct - 20)}%` }}
-                  className="flex-1 rounded-t"
+                  className="flex-1 rounded-t-lg"
                 />
               </View>
             ))}
@@ -94,7 +103,7 @@ export function MonthlyFinanceChart({
         </View>
       ) : !hasActivity ? (
         <View style={{ height }} className="items-center justify-center px-4">
-          <BarChart3 size={36} color={axisColor} style={{ opacity: 0.45 }} />
+          <BarChart3 size={38} color={axisColor} style={{ opacity: 0.4 }} />
           <Text className="mt-2 text-sm font-medium text-foreground">
             Belum ada aktivitas keuangan
           </Text>
@@ -108,24 +117,50 @@ export function MonthlyFinanceChart({
           {activePoint && (
             <Pressable
               onPress={() => setSelectedIndex(null)}
-              className="mb-2 flex-row items-center justify-between rounded-lg border border-border bg-muted/50 px-3 py-2"
+              className="mb-3 gap-1.5 rounded-xl border border-border bg-background/80 px-3 py-2.5"
             >
               <Text className="text-xs font-semibold text-foreground">
                 {activePoint.month}
               </Text>
-              <View className="flex-row items-center gap-3">
-                <Text className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                  +{formatMoney(activePoint.income, currency)}
+              <View className="flex-row items-center justify-between">
+                <View className="flex-row items-center gap-1.5">
+                  <View className="h-2 w-2 rounded-full bg-emerald-500" />
+                  <Text className="text-xs text-muted-foreground">
+                    Pemasukan
+                  </Text>
+                </View>
+                <Text className="text-xs font-medium text-foreground">
+                  {formatMoney(activePoint.income, currency)}
                 </Text>
-                <Text className="text-xs font-medium text-red-600 dark:text-red-400">
-                  -{formatMoney(activePoint.expense, currency)}
+              </View>
+              <View className="flex-row items-center justify-between">
+                <View className="flex-row items-center gap-1.5">
+                  <View className="h-2 w-2 rounded-full bg-red-500" />
+                  <Text className="text-xs text-muted-foreground">
+                    Pengeluaran
+                  </Text>
+                </View>
+                <Text className="text-xs font-medium text-foreground">
+                  {formatMoney(activePoint.expense, currency)}
+                </Text>
+              </View>
+              <View className="flex-row items-center justify-between border-t border-border pt-1.5">
+                <Text className="text-xs text-muted-foreground">Selisih</Text>
+                <Text
+                  className={`text-xs font-semibold ${
+                    activeNet >= 0
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-red-600 dark:text-red-400"
+                  }`}
+                >
+                  {formatMoney(activeNet, currency)}
                 </Text>
               </View>
             </Pressable>
           )}
 
           <Svg width={chartWidth} height={height}>
-            {[0, 0.5, 1].map((ratio) => {
+            {[0, 0.33, 0.66, 1].map((ratio) => {
               const y = paddingTop + plotHeight * (1 - ratio);
               return (
                 <React.Fragment key={ratio}>
@@ -136,6 +171,7 @@ export function MonthlyFinanceChart({
                     y2={y}
                     stroke={gridColor}
                     strokeWidth={1}
+                    strokeDasharray="3,3"
                   />
                   <SvgText
                     x={paddingLeft - 6}
@@ -144,7 +180,7 @@ export function MonthlyFinanceChart({
                     fill={axisColor}
                     textAnchor="end"
                   >
-                    {formatShortAxis(maxVal * ratio)}
+                    {formatCompactAxis(maxVal * ratio)}
                   </SvgText>
                 </React.Fragment>
               );
@@ -164,6 +200,8 @@ export function MonthlyFinanceChart({
               const expX = cx + barGap / 2;
               const baseLine = paddingTop + plotHeight;
               const dimmed = selectedIndex !== null && selectedIndex !== idx;
+              const axisLabel =
+                d.month.length > 7 ? `${d.month.slice(0, 6)}…` : d.month;
 
               return (
                 <React.Fragment key={`${d.month}-${idx}`}>
@@ -172,7 +210,7 @@ export function MonthlyFinanceChart({
                     y={baseLine - incH}
                     width={barWidth}
                     height={incH}
-                    rx={3}
+                    rx={4}
                     fill="#10b981"
                     opacity={dimmed ? 0.45 : 1}
                     onPress={() =>
@@ -184,7 +222,7 @@ export function MonthlyFinanceChart({
                     y={baseLine - expH}
                     width={barWidth}
                     height={expH}
-                    rx={3}
+                    rx={4}
                     fill="#ef4444"
                     opacity={dimmed ? 0.45 : 1}
                     onPress={() =>
@@ -198,20 +236,20 @@ export function MonthlyFinanceChart({
                     fill={axisColor}
                     textAnchor="middle"
                   >
-                    {d.month.slice(0, 3)}
+                    {axisLabel}
                   </SvgText>
                 </React.Fragment>
               );
             })}
           </Svg>
 
-          <View className="mt-2 flex-row items-center justify-center gap-5">
+          <View className="mt-3 flex-row items-center justify-center gap-5">
             <View className="flex-row items-center gap-1.5">
-              <View className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />
+              <View className="h-2 w-2 rounded-full bg-emerald-500" />
               <Text className="text-xs text-muted-foreground">Pemasukan</Text>
             </View>
             <View className="flex-row items-center gap-1.5">
-              <View className="h-2.5 w-2.5 rounded-sm bg-red-500" />
+              <View className="h-2 w-2 rounded-full bg-red-500" />
               <Text className="text-xs text-muted-foreground">Pengeluaran</Text>
             </View>
           </View>

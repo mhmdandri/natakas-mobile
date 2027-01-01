@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -7,10 +7,15 @@ import {
   Text,
   View,
 } from "react-native";
-import { X } from "lucide-react-native";
+import { CalendarRange, X } from "lucide-react-native";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { PeriodStartDayPicker } from "@/components/period/PeriodStartDayPicker";
 import { GROUP_PRESET_TYPES } from "@/lib/groupHelpers";
+import {
+  computePeriodPreview,
+  normalizePeriodStartDay,
+} from "@/lib/periodHelpers";
 import { usePreferences } from "@/providers/PreferencesProvider";
 import type { GroupPayload } from "@/types/group";
 
@@ -33,12 +38,23 @@ function AddGroupForm({
   const { isDark } = usePreferences();
   const [name, setName] = useState(initialData?.name ?? "");
   const [type, setType] = useState(initialData?.type ?? "Keluarga");
+  const [periodStartDay, setPeriodStartDay] = useState<number>(
+    normalizePeriodStartDay(initialData?.period_start_day),
+  );
+  const periodPreview = useMemo(
+    () => computePeriodPreview(periodStartDay),
+    [periodStartDay],
+  );
 
   const handleSubmit = async () => {
     const trimmedName = name.trim();
     const trimmedType = type.trim();
     if (!trimmedName || !trimmedType || isLoading) return;
-    await onSubmit({ name: trimmedName, type: trimmedType });
+    await onSubmit({
+      name: trimmedName,
+      type: trimmedType,
+      period_start_day: periodStartDay,
+    });
   };
 
   return (
@@ -105,6 +121,26 @@ function AddGroupForm({
           </View>
         </View>
 
+        <View className="gap-1.5">
+          <Text className="text-sm text-muted-foreground">
+            Tanggal Mulai Periode Bulanan
+          </Text>
+          <PeriodStartDayPicker
+            value={periodStartDay}
+            onChange={setPeriodStartDay}
+            disabled={isLoading}
+          />
+          <View className="flex-row items-center gap-1.5 pt-0.5">
+            <CalendarRange size={13} color="#059669" />
+            <Text className="flex-1 text-xs text-muted-foreground">
+              Periode aktif:{" "}
+              <Text className="font-medium text-foreground">
+                {periodPreview.label}
+              </Text>
+            </Text>
+          </View>
+        </View>
+
         <View className="flex-row gap-2.5 pt-2">
           <Button
             variant="outline"
@@ -143,7 +179,7 @@ export function AddGroupModal(props: AddGroupModalProps) {
       >
         {open && (
           <AddGroupForm
-            key={`${props.mode ?? "create"}-${props.initialData?.name ?? ""}`}
+            key={`${props.mode ?? "create"}-${props.initialData?.name ?? ""}-${props.initialData?.period_start_day ?? 1}`}
             {...props}
           />
         )}

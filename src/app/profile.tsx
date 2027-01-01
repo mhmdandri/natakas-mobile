@@ -21,7 +21,7 @@ import {
   useUpdateProfile,
   useUploadAvatar,
 } from "@/hooks/useProfileMutations";
-import { getErrorMessage } from "@/lib/api";
+import { appendFileToFormData, getErrorMessage } from "@/lib/api";
 import type { AuthMeResponse } from "@/types/auth";
 import type { ProfileUpdatePayload } from "@/types/profile";
 
@@ -35,18 +35,42 @@ function buildInitialForm(user: AuthMeResponse | null): ProfileUpdatePayload {
   };
 }
 
+function parseInitialTab(tab?: string): ProfileTab {
+  if (
+    tab === "profile" ||
+    tab === "security" ||
+    tab === "preferences" ||
+    tab === "buddy"
+  ) {
+    return tab;
+  }
+  return "profile";
+}
+
 export default function ProfileScreen() {
-  const { edit } = useLocalSearchParams<{ edit?: string }>();
-  const { user, isLoading } = useAuth();
+  const { edit, tab } = useLocalSearchParams<{ edit?: string; tab?: string }>();
+  const { user, setUser, isLoading } = useAuth();
   const { toastError, toastSuccess } = useToast();
 
   const updateProfile = useUpdateProfile();
   const uploadAvatar = useUploadAvatar();
   const deleteAvatar = useDeleteAvatar();
 
-  const [activeTab, setActiveTab] = useState<ProfileTab>("profile");
+  const [activeTab, setActiveTab] = useState<ProfileTab>(() =>
+    parseInitialTab(tab),
+  );
+  const [prevTabParam, setPrevTabParam] = useState(tab);
+  if (tab !== prevTabParam) {
+    setPrevTabParam(tab);
+    if (tab) {
+      setActiveTab(parseInitialTab(tab));
+    }
+  }
+
   const [isEditingProfile, setIsEditingProfile] = useState(edit === "true");
   const [showChangePassword, setShowChangePassword] = useState(false);
+  const [isSavingPeriod, setIsSavingPeriod] = useState(false);
+  const [isPickingAvatar, setIsPickingAvatar] = useState(false);
   const [formData, setFormData] = useState<ProfileUpdatePayload>(() =>
     buildInitialForm(user),
   );
@@ -77,25 +101,75 @@ export default function ProfileScreen() {
     setIsEditingProfile(false);
   };
 
+  const handlePeriodStartDayChange = async (nextDay: number) => {
+    if (isSavingPeriod) return;
+    setIsSavingPeriod(true);
+    try {
+      await updateProfile.mutateAsync({ period_start_day: nextDay });
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              userProfile: {
+                ...prev.userProfile,
+                periodStartDay: nextDay,
+              },
+            }
+          : prev,
+      );
+      toastSuccess(
+        `Periode bulanan pribadi diubah ke mulai tanggal ${nextDay}`,
+      );
+    } catch (e) {
+      toastError(getErrorMessage(e, "Gagal menyimpan pengaturan periode."));
+    } finally {
+      setIsSavingPeriod(false);
+    }
+  };
+
   const handlePickAvatar = async () => {
+    if (isPickingAvatar || uploadAvatar.isPending) return;
+    setIsPickingAvatar(true);
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 0.8,
+        quality: 0.75,
       });
-      if (result.canceled || !result.assets[0]) return;
+      if (result.canceled || !result.assets?.[0]) return;
       const picked = result.assets[0];
+
       const body = new FormData();
-      body.append("avatar", {
+      await appendFileToFormData(body, "avatar", {
         uri: picked.uri,
-        name: picked.fileName || "avatar.jpg",
-        type: picked.mimeType || "image/jpeg",
-      } as unknown as Blob);
-      await uploadAvatar.mutateAsync(body);
+        name: picked.fileName || "avatar",
+        mimeType: picked.mimeType,
+        webFile: (picked as { file?: File }).file ?? null,
+        detectImageType: true,
+        maxBytes: 2 * 1024 * 1024,
+      });
+
+      const res = await uploadAvatar.mutateAsync(body);
+      const nextAvatarUrl = res?.data?.avatar_url ?? "";
+      if (nextAvatarUrl) {
+        setUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                userProfile: {
+                  ...prev.userProfile,
+                  avatarUrl: nextAvatarUrl,
+                },
+              }
+            : prev,
+        );
+      }
       toastSuccess("Avatar berhasil diunggah");
     } catch (e) {
       toastError(getErrorMessage(e, "Gagal mengunggah foto profil."));
+    } finally {
+      setIsPickingAvatar(false);
     }
   };
 
@@ -103,6 +177,17 @@ export default function ProfileScreen() {
     if (deleteAvatar.isPending) return;
     try {
       await deleteAvatar.mutateAsync();
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              userProfile: {
+                ...prev.userProfile,
+                avatarUrl: "",
+              },
+            }
+          : prev,
+      );
       toastSuccess("Foto profil berhasil dihapus");
     } catch (e) {
       toastError(getErrorMessage(e, "Gagal menghapus foto profil."));
@@ -135,7 +220,7 @@ export default function ProfileScreen() {
               onEdit={handleStartEdit}
               onPickAvatar={() => void handlePickAvatar()}
               onDeleteAvatar={() => void handleDeleteAvatar()}
-              isUploadingAvatar={uploadAvatar.isPending}
+              isUploadingAvatar={isPickingAvatar || uploadAvatar.isPending}
               isDeletingAvatar={deleteAvatar.isPending}
             />
 
@@ -159,7 +244,15 @@ export default function ProfileScreen() {
               />
             )}
 
-            {activeTab === "preferences" && <ProfilePreferencesTab />}
+            {activeTab === "preferences" && (
+              <ProfilePreferencesTab
+                periodStartDay={user.userProfile.periodStartDay ?? 1}
+                isSavingPeriod={isSavingPeriod}
+                onPeriodStartDayChange={(day) =>
+                  void handlePeriodStartDayChange(day)
+                }
+              />
+            )}
 
             {activeTab === "buddy" && <ProfileBuddyTab />}
           </>

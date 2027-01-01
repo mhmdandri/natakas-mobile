@@ -17,9 +17,11 @@ import {
   BUDDY_BODY_COLORS,
   BUDDY_MOOD_META,
   type BuddyConfig,
+  type BuddyIdleMicroId,
   type BuddyMoodId,
   type BuddyReactionId,
 } from "@/types/buddy";
+import type { BuddyAIState } from "@/types/assistant";
 
 const BLOB_PATH =
   "M46 186 C36 150, 44 102, 58 76 C68 56, 82 48, 100 48 C118 48, 132 56, 142 76 C156 102, 164 150, 154 186 C140 202, 60 202, 46 186 Z";
@@ -28,6 +30,9 @@ type Props = {
   config: BuddyConfig;
   mood: BuddyMoodId;
   reaction?: BuddyReactionId;
+  idleMicro?: BuddyIdleMicroId;
+  aiState?: BuddyAIState;
+  talking?: boolean;
   size?: number;
   tight?: boolean;
 };
@@ -36,6 +41,8 @@ export function NataBuddyAvatar({
   config,
   mood,
   reaction = null,
+  idleMicro = null,
+  aiState = null,
   size = 64,
   tight = false,
 }: Props) {
@@ -79,6 +86,13 @@ export function NataBuddyAvatar({
               : reaction === "angry"
                 ? "angry"
                 : mood;
+
+  const isWink = !reaction && idleMicro === "wink" && displayMood !== "happy";
+  const isSparkleEyes = !reaction && idleMicro === "sparkle-eyes";
+  const isYawn = !reaction && idleMicro === "yawn";
+  const isDance = !reaction && idleMicro === "dance";
+  const isSigh = !reaction && idleMicro === "sigh";
+  const isExpenseShock = reaction === "expense";
 
   let armFill = `url(#${bodyGrad})`;
   if (["hoodie", "sweater", "cardigan", "dress"].includes(config.outfit)) {
@@ -411,8 +425,39 @@ export function NataBuddyAvatar({
         </G>
       )}
 
-      {/* Expressions (gentle & empathetic) */}
-      {displayMood === "happy" ? (
+      {/* Expressions (gentle & empathetic + AI/micro reactions) */}
+      {isExpenseShock ? (
+        <G>
+          <Circle cx="83" cy="98" r="6.4" fill="#231d19" />
+          <Circle cx="85" cy="95.5" r="2.2" fill="#fff" />
+          <Circle cx="117" cy="98" r="6.4" fill="#231d19" />
+          <Circle cx="119" cy="95.5" r="2.2" fill="#fff" />
+          <Path d="M74 87 Q82 83 89 87" stroke="#3a2c24" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+          <Path d="M111 87 Q118 83 126 87" stroke="#3a2c24" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+          <Ellipse cx="100" cy="112" rx="4.5" ry="5.2" fill="#d06b6b" stroke="#3a2c24" strokeWidth="2" />
+        </G>
+      ) : isSparkleEyes ? (
+        <G>
+          <Circle cx="83" cy="98" r="6" fill="#231d19" />
+          <Path d="M83 93 L84.2 96.8 L88 98 L84.2 99.2 L83 103 L81.8 99.2 L78 98 L81.8 96.8 Z" fill="#fef08a" />
+          <Circle cx="117" cy="98" r="6" fill="#231d19" />
+          <Path d="M117 93 L118.2 96.8 L122 98 L118.2 99.2 L117 103 L115.8 99.2 L112 98 L115.8 96.8 Z" fill="#fef08a" />
+          <Path d="M92 109 Q100 117 108 109" stroke="#3a2c24" strokeWidth="2.6" strokeLinecap="round" fill="none" />
+        </G>
+      ) : isWink ? (
+        <G>
+          <Ellipse cx="83" cy="98" rx="5.3" ry="6" fill="#231d19" />
+          <Circle cx="85" cy="95.5" r="2" fill="#fff" />
+          <Path d="M109 99 Q117 92 125 99" stroke="#231d19" strokeWidth="3.6" strokeLinecap="round" fill="none" />
+          <Path d="M93 109 Q100 115 107 109" stroke="#3a2c24" strokeWidth="2.6" strokeLinecap="round" fill="none" />
+        </G>
+      ) : isYawn ? (
+        <G>
+          <Path d="M75 98 Q83 104 91 98" stroke="#231d19" strokeWidth="3.2" strokeLinecap="round" fill="none" />
+          <Path d="M109 98 Q117 104 125 98" stroke="#231d19" strokeWidth="3.2" strokeLinecap="round" fill="none" />
+          <Ellipse cx="100" cy="113" rx="5.2" ry="6.2" fill="#d06b6b" stroke="#3a2c24" strokeWidth="2" />
+        </G>
+      ) : displayMood === "happy" ? (
         <G>
           <Path
             d="M75 99 Q83 90 91 99"
@@ -633,8 +678,33 @@ export function NataBuddyAvatar({
         </G>
       )}
 
-      {/* Subtle mood particles */}
-      {displayMood === "idle" && (
+      {/* Subtle mood & reaction particles */}
+      {aiState === "thinking" && (
+        <G fill="#10b981">
+          <Circle cx="148" cy="64" r="4" />
+          <Circle cx="158" cy="54" r="3" opacity="0.8" />
+          <Circle cx="166" cy="44" r="2.2" opacity="0.6" />
+        </G>
+      )}
+      {isExpenseShock && (
+        <SvgText x="148" y="68" fill="#ef4444" fontSize="26" fontWeight="bold">!</SvgText>
+      )}
+      {displayMood === "annoyed" && (
+        <Path d="M150 56 C146 63, 146 68, 150 68 C154 68, 154 63, 150 56 Z" fill="#38bdf8" opacity="0.85" />
+      )}
+      {isDance && (
+        <G fill="#10b981">
+          <SvgText x="144" y="66" fontSize="16" fontWeight="bold">♪</SvgText>
+          <SvgText x="158" y="52" fontSize="14" fontWeight="bold">♫</SvgText>
+        </G>
+      )}
+      {isSigh && (
+        <G fill="#94a3b8" opacity="0.65">
+          <Circle cx="146" cy="108" r="3.5" />
+          <Circle cx="155" cy="104" r="5" />
+        </G>
+      )}
+      {displayMood === "idle" && !aiState && (
         <G fill={moodMeta.color}>
           <Circle cx="152" cy="64" r="4" />
           <Circle cx="163" cy="54" r="2.8" />

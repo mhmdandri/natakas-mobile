@@ -44,6 +44,15 @@ export default function NotificationsScreen() {
   const unreadCount =
     listQuery.data?.unread_count ?? unreadCountQuery.data ?? 0;
 
+  if (
+    !listQuery.isFetching &&
+    items.length === 0 &&
+    page > 1 &&
+    (pagination?.total_pages ?? 0) > 0
+  ) {
+    setPage(Math.min(page - 1, pagination?.total_pages ?? 1));
+  }
+
   const isBusy =
     markRead.isPending ||
     deleteNotif.isPending ||
@@ -57,6 +66,14 @@ export default function NotificationsScreen() {
     if (item.type === "group_invitation") {
       if (item.metadata?.invitation_status === "accepted" && item.group_id) {
         router.push({ pathname: "/groups/[id]", params: { id: item.group_id } });
+      } else if (item.metadata?.invitation_token) {
+        router.push({
+          pathname: "/(tabs)/groups",
+          params: {
+            accept_token: item.metadata.invitation_token,
+            ...(item.group_id ? { group_id: item.group_id } : {}),
+          },
+        });
       } else {
         router.push("/(tabs)/groups");
       }

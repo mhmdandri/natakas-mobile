@@ -7,91 +7,74 @@ import {
   Text,
   View,
 } from "react-native";
-import { Calendar, Download, User, Users } from "lucide-react-native";
+import { Calendar, Download, Settings2, User, Users } from "lucide-react-native";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import { ReportBreakdownSection } from "@/components/reports/ReportBreakdownSection";
 import { TransactionDateFilterDialog } from "@/components/transactions/TransactionDateFilterDialog";
+import { PeriodSettingsDialog } from "@/components/period/PeriodSettingsDialog";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/providers/AuthProvider";
 import { usePreferences } from "@/providers/PreferencesProvider";
 import { useToast } from "@/providers/ToastProvider";
-import { useFinancialReport } from "@/hooks/useReportsQuery";
+import {
+  useFinancialReport,
+  type ReportPeriodPreset,
+} from "@/hooks/useReportsQuery";
+import { useUpdateProfile } from "@/hooks/useProfileMutations";
+import { useUpdateGroup } from "@/hooks/useGroupsQuery";
 import { formatMoney } from "@/lib/accountHelpers";
 import { exportFinancialReportCsv } from "@/lib/export";
 import { getErrorMessage } from "@/lib/api";
 
-type PeriodPreset =
-  | "this_month"
-  | "last_month"
-  | "last_3_months"
-  | "this_year"
-  | "custom";
-
-const pad2 = (n: number) => String(n).padStart(2, "0");
-const toDateStr = (d: Date) =>
-  `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-
-function buildPresetDateRange(preset: Exclude<PeriodPreset, "custom">) {
-  const now = new Date();
-  switch (preset) {
-    case "this_month":
-      return {};
-    case "last_month": {
-      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const end = new Date(now.getFullYear(), now.getMonth(), 0);
-      return { start: toDateStr(start), end: toDateStr(end) };
-    }
-    case "last_3_months": {
-      const start = new Date(now.getFullYear(), now.getMonth() - 2, 1);
-      const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-      return { start: toDateStr(start), end: toDateStr(end) };
-    }
-    case "this_year": {
-      const start = new Date(now.getFullYear(), 0, 1);
-      const end = new Date(now.getFullYear(), 11, 31);
-      return { start: toDateStr(start), end: toDateStr(end) };
-    }
-  }
-}
-
 const PRESET_OPTIONS: {
-  id: Exclude<PeriodPreset, "custom">;
+  id: Exclude<ReportPeriodPreset, "custom">;
   label: string;
 }[] = [
-  { id: "this_month", label: "Bulan Ini" },
-  { id: "last_month", label: "Bulan Lalu" },
-  { id: "last_3_months", label: "3 Bulan" },
+  { id: "this_period", label: "Bulan Ini" },
+  { id: "last_period", label: "Bulan Lalu" },
   { id: "this_year", label: "Tahun Ini" },
 ];
 
 export default function ReportsScreen() {
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
   const { isDark } = usePreferences();
   const { toastError, toastSuccess } = useToast();
 
-  const [periodPreset, setPeriodPreset] = useState<PeriodPreset>("this_month");
+  const updateProfile = useUpdateProfile();
+  const updateGroup = useUpdateGroup();
+
+  const [periodPreset, setPeriodPreset] =
+    useState<ReportPeriodPreset>("this_period");
   const [dateRange, setDateRange] = useState<{ start?: string; end?: string }>(
     {},
   );
   const [showDateModal, setShowDateModal] = useState(false);
   const [draftStart, setDraftStart] = useState("");
   const [draftEnd, setDraftEnd] = useState("");
+  const [showPeriodSettings, setShowPeriodSettings] = useState(false);
 
   const [activeScope, setActiveScope] = useState<"personal" | "group">(
     "personal",
   );
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
 
+  const userId = user?.data?.id;
   const reportQuery = useFinancialReport(
-    { startDate: dateRange.start, endDate: dateRange.end, months: 6 },
-    Boolean(user?.data?.id),
+    {
+      preset: periodPreset,
+      startDate: dateRange.start,
+      endDate: dateRange.end,
+      months: 6,
+    },
+    Boolean(userId),
   );
 
   const reportData = reportQuery.data;
   const showSkeleton = reportQuery.isLoading && !reportData;
   const isRefreshing = reportQuery.isFetching && !showSkeleton;
+  const isSavingPeriod = updateProfile.isPending || updateGroup.isPending;
 
   const hasPersonal = Boolean(reportData?.personal);
   const groupReports = useMemo(
@@ -115,17 +98,43 @@ export default function ReportsScreen() {
     );
   }, [groupReports, hasGroups, selectedGroupId]);
 
+  const activePeriod = useMemo(() => {
+    if (!reportData) return null;
+    if (effectiveScope === "group" && activeGroupReport?.period) {
+      return activeGroupReport.period;
+    }
+    if (effectiveScope === "personal" && reportData.personal?.period) {
+      return reportData.personal.period;
+    }
+    return reportData.period;
+  }, [activeGroupReport, effectiveScope, reportData]);
+
+  const canConfigureActivePeriod =
+    effectiveScope === "personal" ||
+    (effectiveScope === "group" &&
+      Boolean(activeGroupReport) &&
+      (activeGroupReport?.role === "owner" ||
+        activeGroupReport?.role === "admin"));
+
+  const activeStartDay =
+    activePeriod?.start_day ??
+    (effectiveScope === "personal"
+      ? (user?.userProfile?.periodStartDay ?? 1)
+      : 1);
+
   const isDateRangeInvalid =
     draftStart.length > 0 && draftEnd.length > 0 && draftEnd < draftStart;
 
-  const handleSelectPreset = (preset: Exclude<PeriodPreset, "custom">) => {
+  const handleSelectPreset = (
+    preset: Exclude<ReportPeriodPreset, "custom">,
+  ) => {
     setPeriodPreset(preset);
-    setDateRange(buildPresetDateRange(preset));
+    setDateRange({});
   };
 
   const handleOpenCustomDate = () => {
-    setDraftStart(dateRange.start ?? reportData?.period.start_date ?? "");
-    setDraftEnd(dateRange.end ?? reportData?.period.end_date ?? "");
+    setDraftStart(dateRange.start ?? activePeriod?.start_date ?? "");
+    setDraftEnd(dateRange.end ?? activePeriod?.end_date ?? "");
     setShowDateModal(true);
   };
 
@@ -134,7 +143,9 @@ export default function ReportsScreen() {
       start: draftStart || undefined,
       end: draftEnd || undefined,
     };
-    setPeriodPreset(nextRange.start || nextRange.end ? "custom" : "this_month");
+    setPeriodPreset(
+      nextRange.start || nextRange.end ? "custom" : "this_period",
+    );
     setDateRange(nextRange);
     setShowDateModal(false);
   };
@@ -142,9 +153,47 @@ export default function ReportsScreen() {
   const handleResetCustom = () => {
     setDraftStart("");
     setDraftEnd("");
-    setPeriodPreset("this_month");
+    setPeriodPreset("this_period");
     setDateRange({});
     setShowDateModal(false);
+  };
+
+  const handleSaveScopePeriod = async (startDay: number) => {
+    if (isSavingPeriod) return;
+    try {
+      if (effectiveScope === "group" && activeGroupReport) {
+        await updateGroup.mutateAsync({
+          id: activeGroupReport.group_id,
+          payload: {
+            name: activeGroupReport.group_name,
+            type: activeGroupReport.group_type || "Lainnya",
+            period_start_day: startDay,
+          },
+        });
+        toastSuccess(
+          `Periode grup "${activeGroupReport.group_name}" diatur mulai tanggal ${startDay}`,
+        );
+      } else {
+        await updateProfile.mutateAsync({ period_start_day: startDay });
+        setUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                userProfile: {
+                  ...prev.userProfile,
+                  periodStartDay: startDay,
+                },
+              }
+            : prev,
+        );
+        toastSuccess(`Periode pribadi diatur mulai tanggal ${startDay}`);
+      }
+      setShowPeriodSettings(false);
+      setPeriodPreset("this_period");
+      setDateRange({});
+    } catch (e) {
+      toastError(getErrorMessage(e, "Gagal menyimpan pengaturan periode."));
+    }
   };
 
   const handleExportCsv = async () => {
@@ -153,16 +202,18 @@ export default function ReportsScreen() {
       if (effectiveScope === "group" && activeGroupReport) {
         await exportFinancialReportCsv({
           title: `Grup ${activeGroupReport.group_name}`,
-          period: reportData.period,
+          period: activeGroupReport.period ?? reportData.period,
           report: activeGroupReport,
         });
-        toastSuccess(`Laporan grup ${activeGroupReport.group_name} siap dibagikan`);
+        toastSuccess(
+          `Laporan grup ${activeGroupReport.group_name} siap dibagikan`,
+        );
         return;
       }
       if (reportData.personal) {
         await exportFinancialReportCsv({
           title: "Pribadi",
-          period: reportData.period,
+          period: reportData.personal.period ?? reportData.period,
           report: reportData.personal,
         });
         toastSuccess("Laporan keuangan pribadi siap dibagikan");
@@ -210,20 +261,15 @@ export default function ReportsScreen() {
             </View>
 
             <View className="flex-row gap-2">
-              {PRESET_OPTIONS.slice(2, 4).map((opt) => (
-                <Button
-                  key={opt.id}
-                  size="sm"
-                  variant={periodPreset === opt.id ? "default" : "outline"}
-                  label={opt.label}
-                  onPress={() => handleSelectPreset(opt.id)}
-                  disabled={showSkeleton || isRefreshing}
-                  className="flex-1"
-                />
-              ))}
-            </View>
+              <Button
+                size="sm"
+                variant={periodPreset === "this_year" ? "default" : "outline"}
+                label="Tahun Ini"
+                onPress={() => handleSelectPreset("this_year")}
+                disabled={showSkeleton || isRefreshing}
+                className="flex-1"
+              />
 
-            <View className="flex-row gap-2">
               <Button
                 size="sm"
                 variant={periodPreset === "custom" ? "default" : "outline"}
@@ -241,11 +287,28 @@ export default function ReportsScreen() {
                     periodPreset === "custom" ? "text-white" : "text-foreground"
                   }`}
                 >
-                  {periodPreset === "custom" && reportData?.period.label
-                    ? reportData.period.label
+                  {periodPreset === "custom" && activePeriod?.label
+                    ? activePeriod.label
                     : "Pilih Tanggal"}
                 </Text>
               </Button>
+            </View>
+
+            <View className="flex-row gap-2">
+              {canConfigureActivePeriod && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onPress={() => setShowPeriodSettings(true)}
+                  disabled={showSkeleton || isRefreshing}
+                  className="flex-1"
+                >
+                  <Settings2 size={14} color={fgColor} />
+                  <Text className="text-xs font-medium text-foreground">
+                    Atur Siklus
+                  </Text>
+                </Button>
+              )}
 
               <Button
                 size="sm"
@@ -262,7 +325,7 @@ export default function ReportsScreen() {
             </View>
           </View>
 
-          {reportData?.period.label ? (
+          {activePeriod?.label ? (
             <View className="mt-3 flex-row items-center justify-between border-t border-border/60 pt-2.5">
               <View className="flex-row items-center gap-1.5">
                 {isRefreshing && (
@@ -273,7 +336,7 @@ export default function ReportsScreen() {
                 </Text>
               </View>
               <Text className="text-xs font-medium text-foreground">
-                {reportData.period.label}
+                {activePeriod.label}
               </Text>
             </View>
           ) : null}
@@ -365,7 +428,9 @@ export default function ReportsScreen() {
                 )}
                 <ReportBreakdownSection
                   report={reportData.personal}
-                  periodLabel={reportData.period.label}
+                  periodLabel={
+                    reportData.personal.period?.label ?? reportData.period.label
+                  }
                   isRefreshing={isRefreshing}
                 />
               </View>
@@ -413,6 +478,14 @@ export default function ReportsScreen() {
                                 {`${g.member_count} anggota`}
                               </Badge>
                             </View>
+                            {g.period?.label ? (
+                              <Text
+                                numberOfLines={1}
+                                className="text-[11px] text-muted-foreground"
+                              >
+                                {g.period.label}
+                              </Text>
+                            ) : null}
                             <View className="flex-row items-center justify-between">
                               <Text className="text-xs text-muted-foreground">
                                 Saldo grup
@@ -459,7 +532,8 @@ export default function ReportsScreen() {
                         </Badge>
                       ) : null}
                       <Badge variant="secondary">
-                        {activeGroupReport.role}
+                        {activeGroupReport.role.charAt(0).toUpperCase() +
+                          activeGroupReport.role.slice(1)}
                       </Badge>
                       <Text className="ml-auto text-xs text-muted-foreground">
                         {activeGroupReport.member_count} anggota
@@ -468,7 +542,10 @@ export default function ReportsScreen() {
 
                     <ReportBreakdownSection
                       report={activeGroupReport}
-                      periodLabel={reportData.period.label}
+                      periodLabel={
+                        activeGroupReport.period?.label ??
+                        reportData.period.label
+                      }
                       isGroupReport
                       groupId={activeGroupReport.group_id}
                       isRefreshing={isRefreshing}
@@ -492,6 +569,17 @@ export default function ReportsScreen() {
         onReset={handleResetCustom}
         isRangeInvalid={isDateRangeInvalid}
         isRefreshing={isRefreshing}
+        periodStartDay={activeStartDay}
+      />
+
+      <PeriodSettingsDialog
+        open={showPeriodSettings}
+        onClose={() => setShowPeriodSettings(false)}
+        title="Pengaturan Periode"
+        description=""
+        initialStartDay={activeStartDay}
+        isSaving={isSavingPeriod}
+        onSave={handleSaveScopePeriod}
       />
     </View>
   );

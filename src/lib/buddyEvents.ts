@@ -1,9 +1,13 @@
 import type { BuddyReactionId } from "@/types/buddy";
 
+export type BuddyBurstType = "income" | "expense" | "transfer";
+
 export type BuddyReactionEvent = {
   type: NonNullable<BuddyReactionId>;
   tag: string;
   message: string;
+  burstType?: BuddyBurstType;
+  burstLabel?: string;
   durationMs?: number;
   delayMs?: number;
 };

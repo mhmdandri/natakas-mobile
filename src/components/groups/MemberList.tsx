@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { usePreferences } from "@/providers/PreferencesProvider";
 import { useToast } from "@/providers/ToastProvider";
+import { getWebOrigin } from "@/lib/api";
 import type {
   GroupInvitation,
   GroupMember,
@@ -66,10 +67,11 @@ export function MemberList({
   const isAdmin = myRole === "owner" || myRole === "admin";
   const mutedColor = isDark ? "#a1a1aa" : "#71717a";
 
-  const handleCopyToken = async (inv: GroupInvitation) => {
-    await Clipboard.setStringAsync(inv.token);
+  const handleCopyInviteLink = async (inv: GroupInvitation) => {
+    const link = `${getWebOrigin()}/dashboard/groups?accept_token=${encodeURIComponent(inv.token)}&group_id=${encodeURIComponent(inv.group_id)}`;
+    await Clipboard.setStringAsync(link);
     setCopiedId(inv.id);
-    toastSuccess("Token undangan disalin");
+    toastSuccess("Link undangan disalin");
     setTimeout(() => setCopiedId(null), 2000);
   };
 
@@ -204,7 +206,7 @@ export function MemberList({
                 <View className="flex-row items-center gap-1">
                   <Pressable
                     hitSlop={6}
-                    onPress={() => void handleCopyToken(inv)}
+                    onPress={() => void handleCopyInviteLink(inv)}
                     className="h-8 w-8 items-center justify-center rounded-lg active:bg-muted"
                   >
                     {copiedId === inv.id ? (

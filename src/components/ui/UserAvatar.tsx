@@ -18,14 +18,16 @@ export function UserAvatar({
   className,
   textClassName,
 }: UserAvatarProps) {
-  const [failed, setFailed] = useState(false);
   const resolved = asset(src);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const failed = Boolean(resolved) && failedSrc === resolved;
 
   if (resolved && !failed) {
     return (
       <Image
+        key={resolved}
         source={{ uri: resolved }}
-        onError={() => setFailed(true)}
+        onError={() => setFailedSrc(resolved)}
         style={{ width: size, height: size, borderRadius: size / 2 }}
         className={cn("bg-muted", className)}
         resizeMode="cover"
